@@ -16,6 +16,7 @@ L4T R39.2.2, kernel 6.8.12-1029-tegra.
 | Device-tree overlay | boots from the `imx296` entry; `primary` still boots stock (verified 2026-12-20) |
 | Install script, boot entry | run on `/boot`, reinstalled once over itself (verified 2026-12-20) |
 | Capture with `v4l2-ctl` | 1456x1088 RAW10 at 60.00 fps on each camera, and on both at once, no drops (verified 2026-12-20) |
+| `libimx296`, `imx296_stream`, `ctest -L hw` | pass on both cameras (verified 2026-12-20) |
 
 Not done yet: DKMS packaging, and the `--remove` path has only been tested on
 a copy of `extlinux.conf`.
@@ -172,6 +173,16 @@ It reports 60.00 fps. Notes on the data:
 - **Defaults** are gain 0, exposure 10000 us and 60 fps. Change them with
   `--set-ctrl gain=...,exposure=...,frame_rate=...` (gain in 0.1 dB,
   exposure in us, frame rate in fps x 10^6).
+
+The repo's tools do the same without the stride and naming details (build
+them with `./init.sh` first):
+
+    build/imx296_info                    # cameras, ports, nodes, format, controls
+    build/imx296_stream --seconds 10     # both cameras: fps, jitter, drops, latency
+    ctest --test-dir build -L hw --output-on-failure   # hardware smoke test
+
+`imx296_stream` should report about 60.00 fps per camera with
+`dropped 0, missed 0, VI errors 0`.
 
 If frames time out or come back flagged as errors, run
 

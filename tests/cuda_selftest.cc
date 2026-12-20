@@ -88,6 +88,33 @@ int main() {
   Check(RunCase(*alloc, *gpu, 101, 37, 103, 3, 7, &ms),
         "odd geometry (byte-load path, unaligned start)");
 
+  {
+    // IMX296 frame as VI writes it: 1456x1088, stride 2944 bytes, word =
+    // (v << 6) | (v >> 4). The kernel must recover v (0..1023) in place.
+    const int w = 1456, h = 1088, stride = 2944;
+    auto* img = static_cast<uint16_t*>(alloc->Allocate(size_t(stride) * h));
+    std::mt19937 rng(42);
+    for (int y = 0; y < h; ++y)
+      for (int x = 0; x < stride / 2; ++x) {
+        const uint16_t v = x < w ? rng() % 1024 : 0;
+        img[size_t(y) * (stride / 2) + x] =
+            x < w ? uint16_t((v << 6) | (v >> 4)) : 0xffff;  // pad: poison
+      }
+    img[size_t(h / 2) * (stride / 2) + 7] = 0;                       // v = 0
+    img[size_t(h / 3) * (stride / 2) + 9] = (1023 << 6) | (1023 >> 4);  // 1023
+    rc::FrameStats g{}, c = rc::ComputeRaw10StatsCpu(img, w, h, stride);
+    std::string e;
+    const bool ok = gpu->ComputeRaw10(alloc->DevicePointer(img), w, h, stride,
+                                      &g, &ms, &e);
+    if (!ok) std::printf("    error: %s\n", e.c_str());
+    Check(ok && g.sum == c.sum && g.min == 0 && g.max == 1023 && c.min == 0 &&
+              c.max == 1023,
+          "IMX296 RAW10 1456x1088 stride 2944: GPU shift-in-kernel matches "
+          "CPU, padding ignored");
+    std::printf("    raw10 kernel %.3f ms (reading mapped host memory)\n", ms);
+    alloc->Deallocate(img, size_t(stride) * h);
+  }
+
   // Pointer lookup edge cases.
   auto* base = static_cast<uint8_t*>(alloc->Allocate(4096));
   Check(alloc->DevicePointer(base) != nullptr, "DevicePointer(base)");

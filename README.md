@@ -8,8 +8,9 @@ working setups for this board are hard to find.
 **Status (2026-12-20): both cameras capture.** The kernel driver
 (`kernel/nv_imx296.c`), the dual-camera overlay and the install script work on
 hardware: each camera streams 1456x1088 RAW10 at 60.00 fps, alone or both at
-once, with no dropped frames. The userspace library and the characterization
-are next. See [`docs/install.md`](docs/install.md) for the current working
+once, with no dropped frames. The userspace library `libimx296` (discovery,
+capture, controls, timestamps, zero-copy CUDA) and its tools and tests work
+on both cameras. Characterization is next. See [`docs/install.md`](docs/install.md) for the current working
 method; it is kept up to date with every change.
 
 ## Contents
@@ -31,6 +32,11 @@ method; it is kept up to date with every change.
     make -C kernel && dt/build.sh   # build the kernel module and the overlay
     sudo setup/install.sh           # install them and add an "imx296" boot entry ("primary" untouched)
 
+    # after booting the imx296 entry:
+    build/imx296_info               # cameras, ports, nodes, format, controls
+    build/imx296_stream --seconds 10 --save frames   # rate, jitter, drops, latency; saves PGMs
+    ctest --test-dir build -L hw --output-on-failure # hardware smoke test, both cameras
+
 Read [`docs/install.md`](docs/install.md) before installing: it explains each
 step, how to pick the boot entry, how to capture, and how to roll back.
 
@@ -45,10 +51,52 @@ readings below.
 
 ## Driver API
 
-To come: `libimx296` (V4L2 capture and controls) and the `nv_imx296` kernel
-module. `kernel/imx296_timing.h` already holds the timing, exposure, gain and
-temperature arithmetic that both will share; `tests/imx296_timing_test.cc`
-checks it.
+`libimx296` (`src/imx296/`, CUDA-free) on top of the `nv_imx296` kernel
+driver and NVIDIA's VI:
+
+```cpp
+#include "imx296/camera.h"
+#include "imx296/pixel.h"
+namespace im = gscam::imx296;
+
+std::string err;
+auto cam = im::Imx296Camera::OpenPort(0, &err);   // CAM0 (J20); found by name, not /dev/videoN
+im::StreamConfig cfg;
+cfg.controls.exposure_us = 5000;                  // also .gain (0.1 dB), .frame_rate (fps)
+cfg.on_frame = [](const im::Frame& f) {
+  // f.data: f.height rows, f.stride_bytes apart; each pixel a 16-bit word,
+  // sensor value im::Raw10(word) = word >> 6 (0..1023). Valid only here.
+  // f.timestamp: start of frame on CLOCK_MONOTONIC (steady_clock).
+};
+cam->StartStreaming(cfg);
+...
+cam->StopStreaming();   // cam->stats(): frames, dropped, missed, error_frames, stalls
+```
+
+- **Discovery** (`discovery.h`): `FindCameras()` returns each camera's port
+  (CAM0/CAM1, from the I2C mux channel), video and subdev nodes.
+- **Frames are handed out raw.** Conversion is optional and belongs in the
+  first consumer: `UnpackRaw10` / `ToGray8` on the CPU (one pass, ~0.4 ms per
+  frame), or a shift inside the first CUDA kernel (`GpuFrameStats::ComputeRaw10`
+  is the example, ~0.25 ms). The raw word is also a correctly scaled 16-bit
+  image (1023 -> 65535), so many consumers need no conversion.
+- **Buffers** are V4L2 USERPTR in cached host memory by default. Pass
+  `gscam::cuda::CudaPinnedAllocator` as `StreamConfig::allocator` and the GPU
+  reads each frame in place via `allocator->DevicePointer(frame.data)`.
+- **Controls** by their v4l2-ctl names: `SetControl("exposure", 5000)`,
+  `SetControls(...)`, `GetControls()`, `ListControls()`. Values set while not
+  streaming are written to the sensor at stream start.
+- **Health**: `dropped` (sequence gaps), `missed` (frames VI skipped without
+  a sequence gap, found from timestamp gaps), `error_frames` (flagged by VI,
+  never delivered) and `stalls`.
+
+`kernel/imx296_timing.h` holds the timing, exposure, gain and temperature
+arithmetic; `tests/imx296_timing_test.cc` checks it.
+
+Tools: `imx296_info` (cameras and controls), `imx296_stream` (rate, period
+jitter, drops, latency, `--save`, `--cuda`, `--rt`, `--load`, `--report`
+TOML). Tests: `imx296_pixel_test` and `imx296_discovery_test` (no hardware),
+`imx296_hw_test` (`ctest -L hw`; skips when no camera is present).
 
 ## Layout
 
@@ -57,13 +105,15 @@ checks it.
 | `kernel/nv_imx296.c`, `imx296_mode_tbls.h`, `Makefile` | tegracam sensor driver `nv_imx296.ko` (GPL-2.0) |
 | `kernel/imx296_timing.h` | Integer timing math shared by the kernel driver and userspace |
 | `src/core/` | `gs_core`: `BufferAllocator`, `ClockEstimator`, `ThreadSchedule`, Allan deviation (copied, see Provenance) |
-| `src/cuda/` | `gs_cuda` (optional): CUDA pinned allocator, GPU frame statistics |
+| `src/imx296/` | `libimx296`: discovery, capture and controls (`camera.h`), pixel layout and conversions (`pixel.h`) |
+| `src/cuda/` | `gs_cuda` (optional): CUDA pinned allocator, GPU frame statistics (8-bit and IMX296 RAW10) |
 | `dt/` | Device-tree overlay source for both cameras, `build.sh` |
 | `setup/install.sh` | Installs the module and overlay, adds or removes the `imx296` boot entry |
 | `tools/imx296_i2c_probe.sh` | Userspace I2C probe of both ports (no driver) |
 | `tools/imx296_capture_debug.sh` | Capture with NVIDIA's RTCPU/VI trace on, saved with `dmesg` (root) |
+| `tools/imx296_info.cc`, `tools/imx296_stream.cc` | Camera and control listing; streaming measurements |
 | `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
-| `tests/` | Unit tests and the CUDA-free invariant check; run with `ctest` |
+| `tests/` | Unit tests and the CUDA-free invariant check (`ctest -LE hw`); hardware smoke test (`ctest -L hw`) |
 | `data/imx296/` | Measured device model; `registers/` power-on register dumps |
 | `kernel/include/nvidia/conftest.h` | Stand-in for NVIDIA's generated header, needed to build a tegracam module (see learnings) |
 | `docs/` | `install.md` (current working method), `innomaker_review.md` (review of the vendor material) |
@@ -223,9 +273,10 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   mainline-style V4L2 sensor driver would not provide them.
 - **[upstream 2026-12-20] Frame timestamps are the hardware start-of-frame
   time** reported by the capture firmware (`vb2 timestamp = sof_timestamp`
-  in `vi/vi5_fops.c` [R19]); EOF is traced too. The VI device has an
-  "Override capture timeout ms" control, relevant for trigger mode, where
-  frames only arrive on a trigger.
+  in `vi/vi5_fops.c` [R19]); EOF is traced too. Verified on hardware, with
+  the clock base corrected, under "libimx296 on hardware" below. The VI
+  device has an "Override capture timeout ms" control, relevant for trigger
+  mode, where frames only arrive on a trigger.
 
 ### Bring-up on hardware (driver + overlay)
 - **[verified 2026-12-20] Both sensors probe and capture.** `dmesg` shows
@@ -272,6 +323,49 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   the RTCPU/VI trace, runs a short capture and saves the trace and `dmesg`.
   The trace shows the NVCSI setup the firmware chose: PORT B, 1 lane, D-PHY,
   1188 Mbps, settle times autoconfigured.
+
+### libimx296 on hardware
+- **[verified 2026-12-20] VI timestamps are system-counter time, not
+  CLOCK_MONOTONIC**, although V4L2 flags them `ts-monotonic`. They ran
+  16.93 s ahead of the dequeue time. The ARM system counter (`cntvct_el0`,
+  31.25 MHz) read 16.946 s ahead of CLOCK_MONOTONIC at the same moment: it
+  counts from SoC power-on, CLOCK_MONOTONIC from kernel start (bootloader
+  and boot menu in between). Converted with that offset, a frame is dequeued
+  a median **16.4 ms** after its timestamp: one readout (1088 lines x
+  14.8 us = 16.1 ms) plus about 0.3 ms. So the timestamp is the **start of
+  frame**, matching NVIDIA's code [R19]; on this global-shutter sensor that is
+  about the end of exposure. `libimx296` measures the offset for every frame
+  (NTP can slew CLOCK_MONOTONIC) and also hands out the raw counter time.
+- **[verified 2026-12-20] VI's own buffers (V4L2 MMAP) are mapped uncached.**
+  One CPU pass over a frame takes 3.5 ms there, on the first and second pass
+  alike, against 0.4 ms in cached host memory (USERPTR). VI accepts USERPTR
+  buffers, so `libimx296` uses them by default.
+- **[verified 2026-12-20] When the consumer is slow, VI skips frames without
+  a sequence gap.** With a 40 ms callback for 3 s at 60 fps: 74 frames
+  delivered, 0 sequence gaps, and 98 frames missing by timestamp.
+  `StreamStats::missed` counts timestamp gaps over 1.5 frame periods. The
+  first version of the hardware test hit this: a content check in the
+  callback on MMAP buffers (~32 ms per frame) gave 52 fps with no reported
+  drop.
+- **[verified 2026-12-20] Paths for frames to reach CUDA**, all on CAM0:
+  USERPTR into `cudaHostAlloc` mapped memory works, and a kernel reads the
+  frame in place (the library's `--cuda` path). `cudaHostRegister` on VI's
+  MMAP buffers also works (use `cudaHostGetDevicePointer`; the device
+  reports `canUseHostPointerForRegisteredMem = 0`). Direct GPU access to
+  pageable memory does not (`pageableMemoryAccess = 0`).
+- **[verified 2026-12-20]** `imx296_stream`, both cameras, 5 s each run:
+  60.001 fps, period sd 0.36 us, no dropped or missed frames, in every case
+  below.
+  - Default: dequeue latency p50 16.3 ms, p99 16.4 ms.
+  - `--cuda`: the RAW10 statistics kernel reading the frame in place takes
+    0.25 ms (p99 0.29 ms).
+  - Under `--load cpu=6,mem=2`: latency p99 19.4-21.9 ms, max 25.8 ms.
+- **[verified 2026-12-20]** NVIDIA's control names are labels ("Preferred
+  Stride", "Frame Rate"); `v4l2-ctl` shows them lower-cased with `_`.
+  `libimx296` uses the `v4l2-ctl` form.
+- **[verified 2026-12-20]** At the default `-O2` (RelWithDebInfo), GCC 13 did
+  not vectorise the pixel loops: about 3 ms per frame against 0.4 ms at
+  `-O3`. `pixel.cc` is built with `-O3`.
 
 ### I2C, from userspace without a driver
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no

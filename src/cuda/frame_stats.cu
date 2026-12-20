@@ -1,5 +1,6 @@
 // Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
-// MIT licence. See README "Provenance".
+// MIT licence. See README "Provenance". Extended here with the IMX296 RAW10
+// variant (Raw10StatsKernel, ComputeRaw10*).
 #include "cuda/frame_stats.h"
 
 #include <cuda_runtime.h>
@@ -57,6 +58,36 @@ __global__ void StatsKernel(const uint8_t* __restrict__ image, int width,
   }
 }
 
+/// IMX296 frames: 16-bit words, sensor value = word >> 6. Reads two pixels
+/// per 32-bit load (width even, stride and base 4-byte aligned).
+__global__ void Raw10StatsKernel(const uint8_t* __restrict__ image, int width,
+                                 int height, int stride, DeviceResult* out) {
+  unsigned long long sum = 0;
+  uint32_t mn = 0xffffffffu, mx = 0;
+  const int per_row = width / 2;
+  const long long total = static_cast<long long>(per_row) * height;
+  for (long long i = blockIdx.x * static_cast<long long>(blockDim.x) +
+                     threadIdx.x;
+       i < total; i += static_cast<long long>(gridDim.x) * blockDim.x) {
+    const int row = static_cast<int>(i / per_row);
+    const int col = static_cast<int>(i % per_row);
+    const uint32_t w = reinterpret_cast<const uint32_t*>(
+        image + static_cast<size_t>(row) * stride)[col];
+    Accumulate((w & 0xffffu) >> 6, sum, mn, mx);
+    Accumulate(w >> 22, sum, mn, mx);
+  }
+  for (int offset = 16; offset > 0; offset >>= 1) {
+    sum += __shfl_down_sync(0xffffffffu, sum, offset);
+    mn = min(mn, __shfl_down_sync(0xffffffffu, mn, offset));
+    mx = max(mx, __shfl_down_sync(0xffffffffu, mx, offset));
+  }
+  if ((threadIdx.x & 31) == 0) {
+    atomicAdd(&out->sum, sum);
+    atomicMin(&out->min, mn);
+    atomicMax(&out->max, mx);
+  }
+}
+
 std::string Err(const char* what, cudaError_t rc) {
   return std::string(what) + ": " + cudaGetErrorString(rc);
 }
@@ -73,6 +104,24 @@ FrameStats ComputeFrameStatsCpu(const uint8_t* image, int width, int height,
       s.sum += row[x];
       s.min = std::min<uint32_t>(s.min, row[x]);
       s.max = std::max<uint32_t>(s.max, row[x]);
+    }
+  }
+  return s;
+}
+
+FrameStats ComputeRaw10StatsCpu(const uint16_t* image, int width, int height,
+                                int stride_bytes) {
+  FrameStats s;
+  s.min = 0xffffffffu;
+  for (int y = 0; y < height; ++y) {
+    const uint16_t* row = reinterpret_cast<const uint16_t*>(
+        reinterpret_cast<const uint8_t*>(image) +
+        static_cast<size_t>(y) * stride_bytes);
+    for (int x = 0; x < width; ++x) {
+      const uint32_t v = row[x] >> 6;
+      s.sum += v;
+      s.min = std::min(s.min, v);
+      s.max = std::max(s.max, v);
     }
   }
   return s;
@@ -144,6 +193,49 @@ bool GpuFrameStats::Compute(const void* device_image, int width, int height,
   cudaEventRecord(m.start, m.stream);
   StatsKernel<<<blocks, threads, 0, m.stream>>>(
       static_cast<const uint8_t*>(device_image), width, height, stride, words,
+      m.d_result);
+  cudaEventRecord(m.stop, m.stream);
+  if ((rc = cudaGetLastError()) != cudaSuccess) {
+    *error = Err("launch", rc);
+    return false;
+  }
+  cudaMemcpyAsync(m.h_result, m.d_result, sizeof(DeviceResult),
+                  cudaMemcpyDeviceToHost, m.stream);
+  if ((rc = cudaStreamSynchronize(m.stream)) != cudaSuccess) {
+    *error = Err("sync", rc);
+    return false;
+  }
+  cudaEventElapsedTime(kernel_ms, m.start, m.stop);
+  out->sum = m.h_result->sum;
+  out->min = m.h_result->min;
+  out->max = m.h_result->max;
+  return true;
+}
+
+bool GpuFrameStats::ComputeRaw10(const void* device_image, int width,
+                                 int height, int stride_bytes, FrameStats* out,
+                                 float* kernel_ms, std::string* error) {
+  Impl& m = *impl_;
+  cudaSetDevice(m.device);
+  if (width % 2 != 0 || stride_bytes % 4 != 0 ||
+      reinterpret_cast<uintptr_t>(device_image) % 4 != 0) {
+    *error = "ComputeRaw10 needs an even width and 4-byte aligned rows";
+    return false;
+  }
+  const long long items = static_cast<long long>(width / 2) * height;
+  const int threads = 256;
+  const int blocks = static_cast<int>(
+      std::min<long long>((items + threads - 1) / threads, m.max_blocks));
+  const DeviceResult init{0, 0xffffffffu, 0};
+  cudaError_t rc;
+  if ((rc = cudaMemcpyAsync(m.d_result, &init, sizeof init,
+                            cudaMemcpyHostToDevice, m.stream)) != cudaSuccess) {
+    *error = Err("reset result", rc);
+    return false;
+  }
+  cudaEventRecord(m.start, m.stream);
+  Raw10StatsKernel<<<blocks, threads, 0, m.stream>>>(
+      static_cast<const uint8_t*>(device_image), width, height, stride_bytes,
       m.d_result);
   cudaEventRecord(m.stop, m.stream);
   if ((rc = cudaGetLastError()) != cudaSuccess) {

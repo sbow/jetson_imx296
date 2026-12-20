@@ -1,5 +1,6 @@
 // Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
-// MIT licence. See README "Provenance".
+// MIT licence. See README "Provenance". Extended here with the IMX296 RAW10
+// variant (ComputeRaw10*).
 /// @file frame_stats.h
 /// @brief Minimal GPU consumer for 8-bit images: sum, min and max computed by
 /// a CUDA kernel reading the frame in place. Used to verify the zero-GPU-copy
@@ -28,6 +29,11 @@ struct FrameStats {
 FrameStats ComputeFrameStatsCpu(const uint8_t* image, int width, int height,
                                 int stride);
 
+/// Same statistics over the sensor values (word >> 6, 0..1023) of an IMX296
+/// frame (see imx296/pixel.h); @p stride_bytes between rows.
+FrameStats ComputeRaw10StatsCpu(const uint16_t* image, int width, int height,
+                                int stride_bytes);
+
 /// Owns a CUDA stream, timing events and a small device result buffer.
 /// Not thread-safe; use one instance per thread.
 class GpuFrameStats {
@@ -40,6 +46,13 @@ class GpuFrameStats {
   /// @param kernel_ms receives the GPU execution time of the kernel.
   bool Compute(const void* device_image, int width, int height, int stride,
                FrameStats* out, float* kernel_ms, std::string* error);
+
+  /// Statistics of the IMX296 sensor values of the frame at GPU address
+  /// @p device_image. The 10-bit shift happens inside the kernel, so the GPU
+  /// reads the frame exactly as VI wrote it: no CPU pass, no copy.
+  bool ComputeRaw10(const void* device_image, int width, int height,
+                    int stride_bytes, FrameStats* out, float* kernel_ms,
+                    std::string* error);
 
  private:
   GpuFrameStats() = default;

@@ -17,4 +17,6 @@ fi
 cmake -S . -B build "$@"
 cmake --build build -j
 # Tests include the design-invariant check (no CUDA in core/device libraries).
-ctest --test-dir build --output-on-failure
+# Hardware tests (label "hw") are left out; run them with
+#   ctest --test-dir build -L hw --output-on-failure
+ctest --test-dir build --output-on-failure -LE hw

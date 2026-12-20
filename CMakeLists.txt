@@ -26,7 +26,15 @@ target_include_directories(gs_core PUBLIC src)
 add_library(imx296_math INTERFACE)
 target_include_directories(imx296_math INTERFACE kernel)
 
-set(GS_CUDA_FREE_LIBRARIES gs_core)
+# libimx296: discovery, V4L2 capture and controls, pixel layout helpers.
+add_library(imx296 STATIC src/imx296/discovery.cc src/imx296/camera.cc
+                          src/imx296/pixel.cc)
+target_link_libraries(imx296 PUBLIC gs_core)
+# Pixel loops: at the default -O2 they are not vectorised and a pass over a
+# frame takes ~3 ms instead of ~0.4 ms (measured on the Orin Nano).
+set_source_files_properties(src/imx296/pixel.cc PROPERTIES COMPILE_OPTIONS -O3)
+
+set(GS_CUDA_FREE_LIBRARIES gs_core imx296)
 
 add_executable(clock_sync_test tests/clock_sync_test.cc)
 target_link_libraries(clock_sync_test PRIVATE gs_core)
@@ -37,6 +45,20 @@ add_test(NAME allan_test COMMAND allan_test)
 add_executable(imx296_timing_test tests/imx296_timing_test.cc)
 target_link_libraries(imx296_timing_test PRIVATE imx296_math)
 add_test(NAME imx296_timing_test COMMAND imx296_timing_test)
+add_executable(imx296_pixel_test tests/imx296_pixel_test.cc)
+target_link_libraries(imx296_pixel_test PRIVATE imx296)
+add_test(NAME imx296_pixel_test COMMAND imx296_pixel_test)
+add_executable(imx296_discovery_test tests/imx296_discovery_test.cc)
+target_link_libraries(imx296_discovery_test PRIVATE imx296)
+add_test(NAME imx296_discovery_test COMMAND imx296_discovery_test)
+
+# Hardware smoke test: run with `ctest -L hw`. Skipped (exit 77) when no
+# camera is present; excluded from the default run with `-LE hw`.
+add_executable(imx296_hw_test tests/imx296_hw_test.cc)
+target_link_libraries(imx296_hw_test PRIVATE imx296)
+add_test(NAME imx296_hw_test COMMAND imx296_hw_test)
+set_tests_properties(imx296_hw_test PROPERTIES LABELS hw SKIP_RETURN_CODE 77
+                                               TIMEOUT 60)
 
 # The device model must stay valid TOML (python3 >= 3.11 for tomllib).
 find_package(Python3 COMPONENTS Interpreter)
@@ -132,5 +154,17 @@ add_test(NAME invariant_cuda_free_libraries
 # ---------------------------------------------------------------------------
 # Tools.
 # ---------------------------------------------------------------------------
-add_executable(gs_load tools/gs_load.cc tools/load_generator.cc)
-target_link_libraries(gs_load PRIVATE gs_core)
+add_library(gs_loadgen STATIC tools/load_generator.cc)
+target_link_libraries(gs_loadgen PUBLIC gs_core)
+target_include_directories(gs_loadgen PUBLIC tools)
+add_executable(gs_load tools/gs_load.cc)
+target_link_libraries(gs_load PRIVATE gs_loadgen)
+
+add_executable(imx296_info tools/imx296_info.cc)
+target_link_libraries(imx296_info PRIVATE imx296)
+add_executable(imx296_stream tools/imx296_stream.cc)
+target_link_libraries(imx296_stream PRIVATE imx296 gs_loadgen)
+if(GS_HAVE_CUDA)
+  target_link_libraries(imx296_stream PRIVATE gs_cuda)
+  target_compile_definitions(imx296_stream PRIVATE GS_HAVE_CUDA=1)
+endif()
