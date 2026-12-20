@@ -11,7 +11,7 @@ L4T R39.2.2, kernel 6.8.12-1029-tegra.
 
 | Step | State |
 |---|---|
-| Sensors reachable over I2C without a driver | works (both ports; see the mux note below) |
+| Sensors reachable over I2C without a driver | works on both ports, isolated by the mux (verified 2026-12-20) |
 | Kernel module `nv_imx296.ko` | not written yet |
 | Device-tree overlay | not written yet |
 | Capture with `v4l2-ctl` | not yet |

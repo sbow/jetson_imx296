@@ -5,7 +5,8 @@ shutter monochrome cameras (Inno-Maker CAM-IMX296Mono-GS) on an NVIDIA Jetson
 Orin Nano Super developer kit. JetPack ships no IMX296 driver, and documented,
 working setups for this board are hard to find.
 
-**Status (2026-12-20): bring-up.** Both sensors answer on I2C from userspace.
+**Status (2026-12-20): bring-up.** Both sensors answer on I2C from userspace,
+each on its own mux channel.
 No kernel driver or overlay exists yet. See [`docs/install.md`](docs/install.md)
 for the current working method; it is kept up to date with every change.
 
@@ -53,7 +54,8 @@ checks it.
 | `tools/imx296_i2c_probe.sh` | Userspace I2C probe of both ports (no driver) |
 | `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
 | `tests/` | Unit tests and the CUDA-free invariant check; run with `ctest` |
-| `data/imx296/` | Measured device model |
+| `data/imx296/` | Measured device model; `registers/` power-on register dumps |
+| `kernel/include/nvidia/conftest.h` | Stand-in for NVIDIA's generated header, needed to build a tegracam module (see learnings) |
 | `docs/` | `install.md` (current working method), `innomaker_review.md` (review of the vendor material) |
 
 ## Design invariants
@@ -111,6 +113,28 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   build a tegracam sensor module are installed by JetPack [R9]:
   `/usr/src/linux-headers-6.8.12-1029-tegra-ubuntu24.04_aarch64` and
   `/usr/src/nvidia/nvidia-public` (`media/tegracam_core.h`, `Module.symvers`).
+- **[verified 2026-12-20] A tegracam module needs a stand-in `nvidia/conftest.h`.**
+  NVIDIA's `camera_common.h` and `mc_common.h` include it, but it is generated
+  during NVIDIA's build and not shipped. Only two macros are used, and both
+  change struct layouts shared with NVIDIA's prebuilt `tegra-camera.ko`, so a
+  wrong value compiles fine and corrupts memory at runtime:
+  - `NV_TEGRA_PMC_IO_PAD_POWER_ENABLE_PRESENT` must be **defined**. NVIDIA's
+    header tags it "Linux v7.0", but this 6.8 kernel already has the new PMC
+    API, and `tegra-camera.ko` imports `devm_tegra_pmc_get`.
+  - `NV_V4L2_ASYNC_CONNECTION_STRUCT_PRESENT` must be defined (Linux >= 6.5).
+
+  With `kernel/include/nvidia/conftest.h`, a test module calling
+  `tegracam_device_register` builds, links (depends: `tegra-camera`) and
+  matches the running kernel's vermagic. Re-check both macros after every
+  JetPack update.
+- **[verified 2026-12-20]** Module signing is enabled (`CONFIG_MODULE_SIG=y`)
+  but not enforced (`MODULE_SIG_FORCE` unset), so an unsigned module loads
+  (it taints the kernel). `CONFIG_I2C_MUX_GPIO=y` is built in, and the
+  mainline `CONFIG_VIDEO_IMX296` is not built.
+- **[verified 2026-12-20] Boot device tree:** `extlinux.conf` has no `FDT` or
+  `OVERLAYS` line, so UEFI supplies the device tree. The symbols a camera
+  overlay patches are present: `cam_i2c`, `gpio`, `gpio_aon`. The camera I2C
+  bus runs at 400 kHz. `jetson-io` needs root (read/write on `/boot`).
 
 ### I2C, from userspace without a driver
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no
@@ -137,10 +161,29 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   and a blank EEPROM at 0x50-0x53. Every earlier "both ports" reading came from
   the CAM0 module, because the probe was toggling PCC.07, an unrelated pin, and
   the mux stayed on its default (CAM0). `tools/imx296_i2c_probe.sh` now finds
-  PCC.03 by name. **[open]** Probe with both cameras connected to confirm the
-  two sensors are isolated.
+  PCC.03 by name.
+- **[verified 2026-12-20] With both cameras connected, the ports are
+  isolated.** Each port reports its own IMX296LL, `0x37` and blank EEPROM. The
+  temperatures differ (27.1 C and 25.9 C), and a value written to BLKLEVEL
+  (0x3254) on one sensor does not appear on the other: 0x5a written to CAM0
+  and 0xa5 to CAM1 read back as 0x5a and 0xa5, then both were restored to
+  0x3c.
 - **[observed 2026-12-20]** All four EEPROM pages (0x50-0x53, FT24C08A) read
   0xff: blank, so the modules carry no calibration data.
+- **[observed 2026-12-20] Power-on register state** is saved in
+  `data/imx296/registers/`. The two sensors differ only in TMDOUT (last
+  temperature) and in undocumented registers **0x314e-0x3154**:
+  `90 c8 9c c8 4a 01 18` (CAM0) and `04 c9 9c 88 cc c4 07` (CAM1). That looks
+  like a per-chip ID, which would let software tell the modules apart without
+  writing the EEPROM. **[open]** Check that it is stable across a power cycle.
+- **[observed 2026-12-20]** Power-on defaults are set up for a 74.25 MHz INCK:
+  INCKSEL 0x3089-0x308c = `80 0f 80 0c` and CTRL418C = 0xe8 (232), mainline's
+  74.25 MHz values [R1]. They say nothing about the crystal fitted, so the
+  driver must write the 54 MHz values. Other defaults: VMAX 1130, HMAX 0x122,
+  BLKLEVEL 0x3c, GTTABLENUM 0xc5. SENSOR_INFO already read 0xca00 here,
+  because the earlier probe had taken the sensor out of standby.
+- **[observed 2026-12-20]** All 256 registers of the device at `0x37` read 0
+  on both modules.
 - **[observed 2026-12-20]** An unknown device answers at `0x37` and reads
   zeros. **[open]** Find out what it is: an Inno-Maker trigger/strobe
   controller, or something on the carrier.
