@@ -44,5 +44,8 @@ status = "upstream"
 formula = "T_C = 246.312 - 0.304 * TMDOUT"   # TMDCTRL 0x301d latch, TMDOUT 0x301e (10 bit)
 
 [inck]
-status = "open"               # read the crystal on the PCB; docs say 37.125 MHz
-candidates_hz = [37125000, 54000000, 74250000]
+status = "upstream"           # Inno-Maker RPi overlay fixed-clock 0x337f980; not yet confirmed on our boards
+frequency_hz = 54000000
+incksel = [0xb0, 0x0f, 0xb0, 0x0c]   # mainline imx296_clk_params for 54 MHz
+ctrl418c = 168
+link_frequency_hz = 1188000000       # vendor overlay, 1 data lane

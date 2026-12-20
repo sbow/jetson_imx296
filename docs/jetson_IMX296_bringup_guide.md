@@ -27,7 +27,7 @@ Consolidated documentation, register specs, Device Tree overlay, deployment step
 | **MIPI CSI-2 Lanes** | **1-lane** D-PHY | Set `num_lanes = "1"` and `bus-width = <1>` across sensor, NVCSI, and VI bindings. |
 | **I2C Slave Address** | `0x1a` (7-bit) | Standard Sony IMX296 address (`FT24C08A` EEPROM typically sits at `0x50`–`0x53`). |
 | **Output Format** | **RAW10** (`Y10` / `MEDIA_BUS_FMT_Y10_1X10`) | 10-bit monochrome; up to **60 fps** at `1456×1088` (or **90 fps** cropped at `1280×720`). |
-| **External Clock (`INCK`)** | Usually **37.125 MHz** (some boards use 54 / 74.25 MHz) | Verify the crystal marking on the PCB; PLL `INCKSEL` registers must match this clock. |
+| **External Clock (`INCK`)** | **54 MHz** on Inno-Maker modules (see README learnings; this guide originally said 37.125 MHz) | Verify the crystal marking on the PCB; PLL `INCKSEL` registers must match this clock. |
 | **Exposure & Trigger Timing** | Minimum exposure `~30 µs` (`14.26 µs` readout overhead) | In external trigger mode (`XTR` / `Trig+`, `Trig−`), total exposure = low pulse width + `14.26 µs`. |
 
 ---

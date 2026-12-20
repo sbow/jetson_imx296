@@ -129,8 +129,22 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   whatever the INCK crystal. HMAX 1100 gives 14.815 us per line. VMAX >= height
   + 30, so the fastest full frame is 60.38 fps, and exactly 60 fps is VMAX 1125.
   Exposure is (VMAX - SHS1) lines + 14.26 us. Gain is 0..480 in 0.1 dB steps.
-- **[open]** The INCK crystal frequency. INCK only selects the INCKSEL PLL
-  values (37.125, 54 or 74.25 MHz).
+- **[upstream 2026-12-20]** INCK is **54 MHz** on the Inno-Maker modules,
+  not the 37.125 MHz in `docs/jetson_IMX296_bringup_guide.md`. Two vendor
+  sources agree. Inno-Maker's own Raspberry Pi overlay
+  (`FAQ/Old_Manual/.../vc_mipi_imx296.dtbo` in
+  [INNO-MAKER/cam-imx296raw-trigger](https://github.com/INNO-MAKER/cam-imx296raw-trigger))
+  sets the `inck` fixed-clock to `0x337f980` = 54,000,000 Hz. Their current
+  README uses the stock Raspberry Pi `dtoverlay=imx296`, which also sets
+  54 MHz. The vendor manual and docs never state it. Mainline INCKSEL for
+  54 MHz: `{0xb0, 0x0f, 0xb0, 0x0c}`, CTRL418C 168. **[open]** Confirm it from
+  the crystal marking, or from the frame rate once capture works.
+- **[upstream 2026-12-20]** The same vendor overlay uses 1 data lane at a link
+  frequency of 1,188,000,000 Hz (`0x46cf7100`), matching mainline's nominal
+  1188 Mb/s.
+- **[open]** The vendor tools don't mention the device at `0x37`. Their old
+  overlay lists an "inno,imx296-i2c" (ATSHA204) at `0x64`, which does not
+  answer here.
 
 ## Provenance
 
