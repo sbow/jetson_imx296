@@ -17,6 +17,7 @@ for the current working method; it is kept up to date with every change.
 - [Design invariants](#design-invariants)
 - [Device learnings](#device-learnings-running-list)
 - [Provenance](#provenance)
+- [Resources](#resources)
 - [License](#license)
 
 ## Quick start
@@ -53,7 +54,7 @@ checks it.
 | `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
 | `tests/` | Unit tests and the CUDA-free invariant check; run with `ctest` |
 | `data/imx296/` | Measured device model |
-| `docs/` | `install.md` (current working method), bring-up guides and reference notes |
+| `docs/` | `install.md` (current working method), `innomaker_review.md` (review of the vendor material) |
 
 ## Design invariants
 
@@ -68,8 +69,9 @@ at configure time, and `tests/check_cuda_free.sh` checks sources and symbols.
 Append entries as they are learned; correct or strike old ones rather than
 deleting them silently. Tags: **[verified]** observed on our hardware and
 cross-checked; **[observed]** seen on our hardware, not yet explained or
-repeated; **[upstream]** from mainline `drivers/media/i2c/imx296.c` or vendor
-documents, not yet tested here; **[open]** an unanswered question.
+repeated; **[upstream]** from mainline Linux [R1], vendor documents [R4][R5] or
+other published sources, not yet tested here; **[open]** an unanswered
+question. `[Rn]` cites an entry in [Resources](#resources).
 
 Hardware: Jetson Orin Nano Engineering Reference Developer Kit Super (P3768
 carrier, P3767-0005 module), L4T R39.2.2, kernel 6.8.12-1029-tegra (OOT
@@ -80,21 +82,33 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   `cam_i2cmux` is absent from the live device tree. The camera I2C bus is
   `cam_i2c` = `i2c@3180000` = `/dev/i2c-2`.
 - **[verified 2026-12-20]** NVIDIA's stock dual-camera overlay
-  (`tegra234-p3767-camera-p3768-imx219-dual.dtbo`) puts CAM0 on
-  `cam_i2cmux/i2c@0`, `serial_b`, `port-index 1`, and CAM1 on `i2c@1`,
-  `serial_c`, `port-index 2`. The mux is `i2c-mux-gpio` on AON GPIO PCC.07
-  (gpiochip1 line 19). Reset/enable lines are PJ.04 (gpiochip0 line 62) for CAM0
-  and PAG.04 (line 160) for CAM1. The header name is "Jetson 22pin CSI
-  Connector", and the compatible list includes the `-super` board strings.
-- **[verified 2026-12-20]** The starter overlay in
-  `docs/jetson_IMX296_bringup_guide.md` does not match this carrier. It uses
-  `serial_a`/`port-index 0`, a different reset GPIO, "24pin" and no `-super`
-  compatibles. Don't use it as is.
-- **[verified 2026-12-20]** The register stub `docs/imx296_mode_tbls.h` has
-  wrong addresses. VMAX is 24-bit at 0x3010 and HMAX is 16-bit at 0x3014
-  (mainline); the stub writes VMAX to 0x300A-0x300C and HMAX to 0x3010-0x3011.
+  (`tegra234-p3767-camera-p3768-imx219-dual.dtbo` [R8]) puts CAM0 on
+  `cam_i2cmux/i2c@0`, `serial_b`, `port-index 1`, and CAM1 on `i2c@1` [R13],
+  `serial_c`, `port-index 2`. The mux is `i2c-mux-gpio` with select
+  `<&gpio_aon 0x13>` = **PCC.03** (gpiochip1 line 15). The reset/enable lines
+  are `<&gpio 0x3e>` = **PH.06** (gpiochip0 line 49) for CAM0 and `<&gpio 0xa0>`
+  = **PAC.00** (line 138) for CAM1. It also hogs `<&gpio 0x3b>` = PH.03 (line
+  46) low. The header name is "Jetson 22pin CSI Connector", and the compatible
+  list includes the `-super` board strings. (Corrected 2026-12-20: the line
+  names first written here were wrong; see the next entry.)
+- **[verified 2026-12-20] Device-tree GPIO numbers are not libgpiod line
+  offsets on Tegra234.** DT numbers are port×8+pin (`TEGRA234_MAIN_GPIO`/
+  `TEGRA234_AON_GPIO` in `dt-bindings/gpio/tegra234-gpio.h` [R10]). Line offsets are
+  packed, skipping pins that don't exist, so DT 0x13 is PCC.03 = line 15, not
+  line 19 (which is PCC.07). Look lines up by name (`gpiofind PCC.03`), never by
+  reusing a DT number. Our first probes made exactly this mistake and drove
+  PCC.07, PJ.04 and PAG.04 instead: all unused inputs, briefly set as outputs,
+  then returned to inputs.
+- **[upstream 2026-12-20]** The carrier routes the module's camera I2C
+  through a mux to camera connectors J20 (CAM0) and J21 (CAM1) [R7]. Forum and
+  third-party reports agree that the select is AON GPIO CC.3 and that the dev
+  kit drives it low by default [R11][R12].
+- **[upstream 2026-12-20]** Register addresses (mainline [R1]): VMAX is 24-bit
+  at 0x3010 and HMAX is 16-bit at 0x3014. Overlays copied from 2-lane sensors
+  fail on this 1-lane sensor, so `num_lanes` and `bus-width` must be 1
+  everywhere.
 - **[verified 2026-12-20]** The kernel headers and NVIDIA OOT headers needed to
-  build a tegracam sensor module are installed by JetPack:
+  build a tegracam sensor module are installed by JetPack [R9]:
   `/usr/src/linux-headers-6.8.12-1029-tegra-ubuntu24.04_aarch64` and
   `/usr/src/nvidia/nvidia-public` (`media/tegracam_core.h`, `Module.symvers`).
 
@@ -102,18 +116,29 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no
   overlay, as user `jetson` in groups `i2c` and `gpio`. CTRL00 (0x3000) reads
   0x01 (standby). SENSOR_INFO (0x3148) reads 0xca00 = IMX296LL (mono), as
-  mainline expects. The sensor must leave standby before SENSOR_INFO can be read.
-- **[observed 2026-12-20]** The camera GPIO lines are unclaimed inputs that
-  read 1 (pulled high) on a stock boot. The sensor answers whether the enable
-  lines are driven high or low, so on these modules they may not gate power or
-  XCLR.
-- **[observed 2026-12-20] Problem:** the I2C mux does not seem to isolate the
-  ports. A value written to BLKLEVEL (0x3254) with the mux at 0 reads back
-  with the mux at 1, and with PJ.01 held low as the stock overlay does. The
-  identity and temperature readings are also identical on both ports. Either
-  only one sensor is reachable, or both sensors share the bus and every write
-  reaches both. **[open]** Find out which with a physical test (one camera
-  unplugged).
+  mainline expects [R1]. The sensor must leave standby before SENSOR_INFO can be read.
+- ~~**[observed 2026-12-20]** The camera GPIO lines are unclaimed inputs ...
+  the enable lines may not gate power or XCLR.~~ Invalid: those tests drove the
+  wrong pins (see "Device-tree GPIO numbers" above).
+- **[verified 2026-12-20]** On a stock boot the boot firmware already
+  configures the real lines as outputs: PCC.03 (mux select), PH.06 and PAC.00
+  (enables), with no driver claiming them. The mux select rests low, which
+  selects CAM0, matching a forum report that the dev kit drives it low by
+  default [R12]. **[open]** The resting levels of PH.06 and PAC.00, and whether they
+  gate the modules' power (J1 pin 11, "Power Enable"). Both sensors answer
+  without anyone driving them, so they are probably high.
+- ~~**[observed 2026-12-20] Problem:** the I2C mux does not seem to isolate the
+  ports ... either only one sensor is reachable, or both sensors share the
+  bus.~~ Resolved below: only one sensor was ever reachable, because the probe
+  drove the wrong pin.
+- **[verified 2026-12-20] The mux works, and both modules are fine.** With
+  the CAM0 ribbon unplugged, nothing answers while PCC.03 is low, and the CAM1
+  module answers while it is high: sensor IMX296LL at `0x1a` (32.6 C), `0x37`,
+  and a blank EEPROM at 0x50-0x53. Every earlier "both ports" reading came from
+  the CAM0 module, because the probe was toggling PCC.07, an unrelated pin, and
+  the mux stayed on its default (CAM0). `tools/imx296_i2c_probe.sh` now finds
+  PCC.03 by name. **[open]** Probe with both cameras connected to confirm the
+  two sensors are isolated.
 - **[observed 2026-12-20]** All four EEPROM pages (0x50-0x53, FT24C08A) read
   0xff: blank, so the modules carry no calibration data.
 - **[observed 2026-12-20]** An unknown device answers at `0x37` and reads
@@ -122,52 +147,52 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
 - **[observed 2026-12-20]** Temperature (TMDOUT 0x301e, latched with 0x301d)
   read 31-33 C, then 38.1 C after repeated standby exits. Plausible for room
   and board temperature, which supports the mainline formula
-  T = 246.312 - 0.304 x TMDOUT.
+  T = 246.312 - 0.304 x TMDOUT [R1].
 
 ### Sensor constants (to be measured)
-- **[upstream]** Line time is HMAX periods of an internal 74.25 MHz clock,
+- **[upstream]** From mainline [R1]: line time is HMAX periods of an internal 74.25 MHz clock,
   whatever the INCK crystal. HMAX 1100 gives 14.815 us per line. VMAX >= height
   + 30, so the fastest full frame is 60.38 fps, and exactly 60 fps is VMAX 1125.
   Exposure is (VMAX - SHS1) lines + 14.26 us. Gain is 0..480 in 0.1 dB steps.
 - **[upstream 2026-12-20]** INCK is **54 MHz** on the Inno-Maker modules,
-  not the 37.125 MHz in `docs/jetson_IMX296_bringup_guide.md`. Two vendor
-  sources agree. Inno-Maker's own Raspberry Pi overlay
-  (`FAQ/Old_Manual/.../vc_mipi_imx296.dtbo` in
-  [INNO-MAKER/cam-imx296raw-trigger](https://github.com/INNO-MAKER/cam-imx296raw-trigger))
-  sets the `inck` fixed-clock to `0x337f980` = 54,000,000 Hz. Their current
-  README uses the stock Raspberry Pi `dtoverlay=imx296`, which also sets
-  54 MHz. The vendor manual and docs never state it. Mainline INCKSEL for
-  54 MHz: `{0xb0, 0x0f, 0xb0, 0x0c}`, CTRL418C 168. **[open]** Confirm it from
+  not the 37.125 MHz often assumed for IMX296 boards. Two vendor sources
+  agree. Inno-Maker's own Raspberry Pi overlay
+  (`FAQ/Old_Manual/.../vc_mipi_imx296.dtbo` in [R4]) sets the `inck`
+  fixed-clock to `0x337f980` = 54,000,000 Hz. Their current README uses the
+  stock Raspberry Pi `dtoverlay=imx296`, which also sets 54 MHz [R2]. The
+  vendor manual [R5] never states it. Mainline INCKSEL for 54 MHz:
+  `{0xb0, 0x0f, 0xb0, 0x0c}`, CTRL418C 168 [R1]. **[open]** Confirm it from
   the crystal marking, or from the frame rate once capture works.
 - **[upstream 2026-12-20]** The same vendor overlay uses 1 data lane at a link
-  frequency of 1,188,000,000 Hz (`0x46cf7100`), matching mainline's nominal
-  1188 Mb/s.
+  frequency of 1,188,000,000 Hz (`0x46cf7100`) [R4], matching mainline's
+  nominal 1188 Mb/s [R1].
 - **[open]** The vendor tools don't mention the device at `0x37`. Their old
   overlay lists an "inno,imx296-i2c" (ATSHA204) at `0x64`, which does not
   answer here.
 - **[upstream 2026-12-20]** `0x37` is on the camera module, not the carrier.
   The vendor manual's `i2cdetect` of a Pi 5 camera bus, where each port has its
-  own bus, shows it next to the sensor and EEPROM. It is undocumented. Full
+  own bus, shows it next to the sensor and EEPROM [R5]. It is undocumented. Full
   vendor review: [`docs/innomaker_review.md`](docs/innomaker_review.md).
 
-### Vendor hardware (from the Inno-Maker manual, see the review)
+### Vendor hardware (from the Inno-Maker manual [R5], see the review)
 - **[upstream 2026-12-20]** **External trigger (J3) must idle high.** TRIG+
   drives an optocoupler LED (200 Ω on board). Its output follows TRIG+ without
   inversion and has a 10 kΩ pull-down. Exposure = low pulse width + 14.26 us,
   and the frame rate follows the pulse rate. Left unconnected, the trigger
   input is held low. Idle-high draws about 10 mA at 3.3 V. **[open]** Can a
   Jetson 40-pin GPIO drive that?
-- **[verified 2026-12-20]** The vendor `imx296_trigger` binary (disassembled)
+- **[verified 2026-12-20]** The vendor `imx296_trigger` binary [R4] (disassembled)
   writes 0x300A=1, 0x3000=1, 0x3000=0, 0x300B=TRIGEN, 0x30AE=LOWLAGTRG,
   0x300A=0. In mainline names: XMSTA stop, standby toggle, TRIGEN, fast
   trigger, XMSTA start. It uses `I2C_SLAVE_FORCE`, writing past any bound
-  driver. The comments in `i2c.py` mislabel 0x300A as "register hold".
+  driver. The comments in `i2c.py` [R4] mislabel 0x300A as "register hold";
+  mainline names it CTRL0A.XMSTA [R1].
 - **[upstream 2026-12-20]** On the Pi, trigger and strobe registers written
-  from userspace only stick because `dtoverlay=imx296,always-on` keeps the
+  from userspace only stick because `dtoverlay=imx296,always-on` [R2][R5] keeps the
   sensor powered. A tegracam driver power-cycles the sensor and rewrites it at
   stream-on, so **trigger and strobe have to be driver controls**.
 - **[upstream 2026-12-20]** Strobe (J2) is an open-collector optocoupler
-  output, 50 mA maximum. Its registers match mainline: CTRLTOUT 0x3026=0x0F,
+  output, 50 mA maximum. Its registers match mainline [R1]: CTRLTOUT 0x3026=0x0F,
   CTRLTRIG 0x3029=0x21, PULSE1/2 0x306D/0x3079, and UP/DN in lines (vendor
   default 0 to 300 lines). With a 3.3 V pull-up into a Jetson GPIO it gives
   kernel-timestamped frame timing for each camera, a planned characterization
@@ -183,13 +208,85 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
 `src/core/*`, `src/cuda/*`, `tools/load_generator.*`, `tools/gs_load.cc`
 (was `rs_load.cc`), `tests/clock_sync_test.cc`, `tests/allan_test.cc`,
 `tests/cuda_selftest.cc` and `tests/check_cuda_free.sh` are copied from the
-author's realsense repo at commit `5c032ee` (MIT). The namespace is renamed from
+author's realsense repo [R14] at commit `5c032ee` (MIT). The namespace is renamed from
 `realsense` to `gscam` and the `rs_` prefixes to `gs_`. Each file says so in
 its header.
 
 Register values and timing constants come from mainline Linux
-`drivers/media/i2c/imx296.c` (Laurent Pinchart, GPL-2.0). Vendor documents are
-linked, not copied: see `docs/cam_imx296mono_jetson_guide.md`.
+`drivers/media/i2c/imx296.c` [R1] (Laurent Pinchart, GPL-2.0). Vendor documents
+are linked, not copied: see [Resources](#resources).
+
+## Resources
+
+Sources this repo relies on, cited in the text as `[Rn]`. Each entry says what
+was taken from it. Primary sources (code, specifications, vendor files) come
+first. Forum and third-party reports are secondary: they are only used where a
+primary source or our own measurement agrees.
+
+### Sensor and drivers
+- **[R1]** Linux kernel, `drivers/media/i2c/imx296.c` (Laurent Pinchart,
+  GPL-2.0).
+  https://github.com/torvalds/linux/blob/master/drivers/media/i2c/imx296.c
+  Register map, init table, PLL settings per INCK, timing and exposure math,
+  gain range, temperature formula, sensor identification. The reference for
+  our driver.
+- **[R2]** Raspberry Pi Linux, `arch/arm/boot/dts/overlays/imx296-overlay.dts`
+  (branch `rpi-6.6.y`).
+  https://github.com/raspberrypi/linux/blob/rpi-6.6.y/arch/arm/boot/dts/overlays/imx296-overlay.dts
+  The overlay Inno-Maker's instructions use; it sets INCK to 54 MHz.
+- **[R3]** Linux kernel, `include/dt-bindings/gpio/tegra234-gpio.h`.
+  https://github.com/torvalds/linux/blob/master/include/dt-bindings/gpio/tegra234-gpio.h
+  Tegra234 device-tree GPIO numbering (port×8+pin). Also installed here as
+  [R10].
+
+### Camera module (Inno-Maker)
+- **[R4]** Inno-Maker, `cam-imx296raw-trigger` repository.
+  https://github.com/INNO-MAKER/cam-imx296raw-trigger
+  Raspberry Pi setup, `i2c.py` (trigger, strobe, EEPROM), the `imx296_trigger`
+  binary, and legacy drivers and overlays (54 MHz INCK, 1 lane, 1188 MHz link).
+  Reviewed in [`docs/innomaker_review.md`](docs/innomaker_review.md).
+- **[R5]** Inno-Maker, *IMX296 Sensor Module User Manual*, V2.0.2, 2026-02-04
+  (`CAM-IMX296RAW-UserManual-V202.pdf` in [R4]).
+  https://github.com/INNO-MAKER/cam-imx296raw-trigger/blob/HEAD/CAM-IMX296RAW-UserManual-V202.pdf
+  Connector pinout, trigger and strobe circuits and registers, EEPROM, lens.
+  Vendor copyright; linked, not redistributed.
+
+### Jetson platform (NVIDIA)
+- **[R6]** NVIDIA, Jetson Linux R39.2.2 (JetPack), as installed on the test
+  host: kernel `6.8.12-1029-tegra`, packages `nvidia-l4t-*` 39.2.2.
+  The platform everything here is verified on.
+- **[R7]** NVIDIA, *Jetson Orin Nano Developer Kit Carrier Board
+  Specification*, SP-11324-001. From the Jetson Download Center:
+  https://developer.nvidia.com/embedded/downloads
+  Camera connectors J20/J21 and the camera I2C mux.
+- **[R8]** NVIDIA, `tegra234-p3767-camera-p3768-imx219-dual.dtbo`, in `/boot`
+  from package `nvidia-l4t-kernel-dtbs` [R6].
+  Reference for the camera overlay: CSI ports, I2C mux, GPIO lines, header name
+  and compatible strings.
+- **[R9]** NVIDIA, out-of-tree kernel headers (`nvidia-l4t-kernel-oot-headers`
+  [R6]), `/usr/src/nvidia/nvidia-public`: `media/tegracam_core.h`,
+  `camera_common.h`, `Module.symvers`. The framework our driver builds on.
+- **[R10]** Kernel headers (`linux-headers-6.8.12-1029-tegra` [R6]),
+  `include/dt-bindings/gpio/tegra234-gpio.h`. The local copy of [R3].
+
+### Secondary: forums and third-party documentation
+- **[R11]** Seeed Studio, *reComputer J401 carrier board: interfaces usage*.
+  https://wiki.seeedstudio.com/J401_carrierboard_Hardware_Interfaces_Usage/
+  `cam_i2cmux` example with select `TEGRA234_AON_GPIO(CC, 3)`.
+- **[R12]** NVIDIA Developer Forums, *Jetson Orin Nano: use GPIO6 as GPIO pin
+  and not CAM_MUX_SELECT*.
+  https://forums.developer.nvidia.com/t/jetson-orin-nano-use-gpio6-as-gpio-pin-and-not-cam-mux-select/275743
+  The dev kit drives the camera mux select low by default.
+- **[R13]** NVIDIA Developer Forums, *Moving CSI-2 camera from CAM0 to CAM1 in
+  Jetson Orin Nano device tree*.
+  https://forums.developer.nvidia.com/t/moving-csi-2-camera-from-cam0-to-cam1-in-jetson-orin-nano-device-tree/329275
+  CAM1 needs the `i2c@1` mux channel (`reg = <1>`).
+
+### This project's lineage
+- **[R14]** `realsense`: the author's earlier driver and characterization work
+  for Intel RealSense T265/D455 on the same Jetson.
+  https://github.com/sbow/realsense
+  Source of the copied `gs_core`/`gs_cuda` code, tools and repo conventions.
 
 ## License
 

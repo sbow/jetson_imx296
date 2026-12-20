@@ -26,22 +26,22 @@ and your user in the `i2c` and `gpio` groups (`id` lists them; add one with
 
     tools/imx296_i2c_probe.sh
 
-**What it does:** for each CSI port it selects the carrier's camera I2C mux,
-holds the port's enable line high and talks to the sensor on `/dev/i2c-2`:
+**What it does:** for each CSI port it switches the carrier's camera I2C mux
+(AON GPIO PCC.03: low = CAM0, high = CAM1) and talks to the sensor on
+`/dev/i2c-2`:
 - it lists the addresses that answer,
 - it reads the sensor's identity register,
 - it reads the temperature (taking the sensor out of standby briefly),
 - it checks the module EEPROM.
 
-Every GPIO line goes back to an input when the script finishes. It changes
-nothing persistent.
+It changes nothing persistent, and leaves the mux select as it found it: an
+output driven low (CAM0), as the boot firmware sets it.
 
 **Expected output on each port:** addresses `0x1a` (sensor), `0x37` and
 `0x50`-`0x53` (EEPROM); `SENSOR_INFO 0xca00: IMX296 LL (mono)`; a temperature
 near room or board temperature; `EEPROM 0x50: blank`.
 
-**Known issue:** both ports currently return identical results. It is not yet
-known whether the mux isolates the two cameras (see "Device learnings").
+A port with no camera reports `addresses: none`.
 
 ## 2. Kernel module
 
