@@ -28,8 +28,8 @@ target_include_directories(imx296_math INTERFACE kernel)
 
 # libimx296: discovery, V4L2 capture and controls, pixel layout helpers.
 add_library(imx296 STATIC src/imx296/discovery.cc src/imx296/camera.cc
-                          src/imx296/pixel.cc)
-target_link_libraries(imx296 PUBLIC gs_core)
+                          src/imx296/pixel.cc src/imx296/pair.cc)
+target_link_libraries(imx296 PUBLIC gs_core PRIVATE imx296_math)
 # Pixel loops: at the default -O2 they are not vectorised and a pass over a
 # frame takes ~3 ms instead of ~0.4 ms (measured on the Orin Nano).
 set_source_files_properties(src/imx296/pixel.cc PROPERTIES COMPILE_OPTIONS -O3)
@@ -48,6 +48,9 @@ add_test(NAME imx296_timing_test COMMAND imx296_timing_test)
 add_executable(imx296_pixel_test tests/imx296_pixel_test.cc)
 target_link_libraries(imx296_pixel_test PRIVATE imx296)
 add_test(NAME imx296_pixel_test COMMAND imx296_pixel_test)
+add_executable(imx296_pair_test tests/imx296_pair_test.cc)
+target_link_libraries(imx296_pair_test PRIVATE imx296)
+add_test(NAME imx296_pair_test COMMAND imx296_pair_test)
 add_executable(imx296_discovery_test tests/imx296_discovery_test.cc)
 target_link_libraries(imx296_discovery_test PRIVATE imx296)
 add_test(NAME imx296_discovery_test COMMAND imx296_discovery_test)
@@ -162,6 +165,8 @@ target_link_libraries(gs_load PRIVATE gs_loadgen)
 
 add_executable(imx296_info tools/imx296_info.cc)
 target_link_libraries(imx296_info PRIVATE imx296)
+add_executable(imx296_pair tools/imx296_pair.cc)
+target_link_libraries(imx296_pair PRIVATE imx296)
 add_executable(imx296_stream tools/imx296_stream.cc)
 target_link_libraries(imx296_stream PRIVATE imx296 gs_loadgen)
 if(GS_HAVE_CUDA)

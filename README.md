@@ -35,6 +35,7 @@ method; it is kept up to date with every change.
     # after booting the imx296 entry:
     build/imx296_info               # cameras, ports, nodes, format, controls
     build/imx296_stream --seconds 10 --save frames   # rate, jitter, drops, latency; saves PGMs
+    build/imx296_pair --seconds 120 # drift and offset between the two cameras
     ctest --test-dir build -L hw --output-on-failure # hardware smoke test, both cameras
 
 Read [`docs/install.md`](docs/install.md) before installing: it explains each
@@ -43,11 +44,17 @@ step, how to pick the boot entry, how to capture, and how to roll back.
 ## Characterization
 
 Measured results go in [`data/imx296/imx296_model.toml`](data/imx296/imx296_model.toml).
-Every value is tagged verified, observed, upstream or open. Planned: frame
-timing and drops, two-camera offset and drift, exposure-to-host latency,
-exposure and gain response, sensor noise (dark noise, photon transfer), and the
-GPU path. Nothing has been measured yet beyond the identity and temperature
-readings below.
+Every value is tagged verified, observed, upstream or open.
+
+| Topic | State | Tool |
+|---|---|---|
+| Frame timing, drops, timestamp meaning | measured: 60.001 fps, 0.36 us jitter, no drops; timestamp = start of frame | `imx296_stream`, `ctest -L hw` |
+| Two-camera offset and drift | measured: 2.27 ppm drift, slips a frame every ~122 min | `imx296_pair` |
+| GPU path | measured: zero copy, 0.25 ms RAW10 kernel per frame | `imx296_stream --cuda` |
+| Latency under host load | first numbers: p99 16.4 ms idle, 19-22 ms loaded | `imx296_stream --load` |
+| Exposure-to-host latency (LED stimulus) | planned | |
+| Exposure and gain response, black level | planned | |
+| Sensor noise (dark noise, photon transfer) | planned | |
 
 ## Driver API
 
@@ -93,10 +100,17 @@ cam->StopStreaming();   // cam->stats(): frames, dropped, missed, error_frames, 
 `kernel/imx296_timing.h` holds the timing, exposure, gain and temperature
 arithmetic; `tests/imx296_timing_test.cc` checks it.
 
+- **Two cameras** (`pair.h`): `FramePairer` matches the two cameras'
+  frames by timestamp online (use `Frame::counter_ns`); `UnwrapOffsets`
+  and `FitLine` turn the offsets into a drift measurement.
+
 Tools: `imx296_info` (cameras and controls), `imx296_stream` (rate, period
 jitter, drops, latency, `--save`, `--cuda`, `--rt`, `--load`, `--report`
-TOML). Tests: `imx296_pixel_test` and `imx296_discovery_test` (no hardware),
-`imx296_hw_test` (`ctest -L hw`; skips when no camera is present).
+TOML), `imx296_pair` (each camera's period, offset and drift between the
+cameras, start offsets over `--restarts`, `--csv`, `--report`). Tests:
+`imx296_pixel_test`, `imx296_discovery_test` and `imx296_pair_test` (no
+hardware), `imx296_hw_test` (`ctest -L hw`; skips when no camera is
+present).
 
 ## Layout
 
@@ -105,13 +119,13 @@ TOML). Tests: `imx296_pixel_test` and `imx296_discovery_test` (no hardware),
 | `kernel/nv_imx296.c`, `imx296_mode_tbls.h`, `Makefile` | tegracam sensor driver `nv_imx296.ko` (GPL-2.0) |
 | `kernel/imx296_timing.h` | Integer timing math shared by the kernel driver and userspace |
 | `src/core/` | `gs_core`: `BufferAllocator`, `ClockEstimator`, `ThreadSchedule`, Allan deviation (copied, see Provenance) |
-| `src/imx296/` | `libimx296`: discovery, capture and controls (`camera.h`), pixel layout and conversions (`pixel.h`) |
+| `src/imx296/` | `libimx296`: discovery, capture and controls (`camera.h`), pixel layout and conversions (`pixel.h`), two-camera pairing (`pair.h`) |
 | `src/cuda/` | `gs_cuda` (optional): CUDA pinned allocator, GPU frame statistics (8-bit and IMX296 RAW10) |
 | `dt/` | Device-tree overlay source for both cameras, `build.sh` |
 | `setup/install.sh` | Installs the module and overlay, adds or removes the `imx296` boot entry |
 | `tools/imx296_i2c_probe.sh` | Userspace I2C probe of both ports (no driver) |
 | `tools/imx296_capture_debug.sh` | Capture with NVIDIA's RTCPU/VI trace on, saved with `dmesg` (root) |
-| `tools/imx296_info.cc`, `tools/imx296_stream.cc` | Camera and control listing; streaming measurements |
+| `tools/imx296_info.cc`, `tools/imx296_stream.cc`, `tools/imx296_pair.cc` | Camera and control listing; streaming measurements; two-camera timing |
 | `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
 | `tests/` | Unit tests and the CUDA-free invariant check (`ctest -LE hw`); hardware smoke test (`ctest -L hw`) |
 | `data/imx296/` | Measured device model; `registers/` power-on register dumps |
@@ -284,8 +298,10 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   channel 0) and `9-001a` (CAM1, channel 1). 1456x1088 RAW10 streams at
   60.00 fps from each camera, and from both at once, with no sequence gaps.
   Over 600 frames the period was 16.6661 ms with 0.35 us standard deviation
-  (VI hardware timestamps): the module's crystal runs about 36 ppm fast
-  against the Jetson clock. CAM0's `lane_polarity = "6"` and
+  (VI hardware timestamps): the module's crystal runs fast against the
+  Jetson clock. (This first estimate, from timestamps printed to the
+  microsecond, said about 36 ppm; the fit over 7200 frames under "Two
+  cameras" below gives 30.4 ppm.) CAM0's `lane_polarity = "6"` and
   `discontinuous_clk = "yes"` work as declared.
 - **[verified 2026-12-20] The IMX296 sends 2 lines of embedded data, and the
   overlay must declare them** (`embedded_metadata_height = "2"`). With "0",
@@ -366,6 +382,34 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
 - **[verified 2026-12-20]** At the default `-O2` (RelWithDebInfo), GCC 13 did
   not vectorise the pixel loops: about 3 ms per frame against 0.4 ms at
   `-O3`. `pixel.cc` is built with `-O3`.
+
+### Two cameras (`imx296_pair`)
+- **[observed 2026-12-20] The two free-running cameras drift apart by
+  2.27 ppm** (`imx296_pair --seconds 120 --restarts 20`, 60 fps setting,
+  7200 frames each, no drops). Against the Jetson system counter the frame
+  periods were 16666.160 us (CAM0, -30.4 ppm vs nominal 16666.667 us) and
+  16666.197 us (CAM1, -28.2 ppm); these include the Jetson counter's own
+  error, which cancels in the difference. The paired offset (CAM1 - CAM0)
+  grew 2.268 us/s, the same to three decimals as the two period fits, with
+  0.46 us scatter about the line. So the phase slips a whole frame every
+  ~122 minutes, and two frames are at worst half a frame (8.3 ms) apart
+  within an hour. Equal settings do not lock the cameras: each has its own
+  crystal. One run only; temperature dependence is **[open]**.
+- **[observed 2026-12-20]** Each camera's timestamps scatter 1.3-1.5 us
+  about its own linear fit, but the pair only 0.46 us: most of the
+  per-camera wander is common to both (likely the Jetson counter or
+  temperature), so it cancels when the cameras are compared.
+- **[observed 2026-12-20] Back-to-back starts give a repeatable offset.**
+  Over 20 sessions in which CAM0 and then CAM1 started streaming, the
+  offset at start was -5.09 ms median (min -5.35, max -3.82, sd 0.47 ms):
+  set by the start sequence, not random. A coordinated software start
+  therefore lands within about +-0.5 ms of a predictable offset, which the
+  2.27 ppm drift then moves by 0.14 ms per minute.
+- **[open]** Locking the cameras without trigger wiring. Changing VMAX by
+  one line shifts a frame by 14.8 us, so occasional one-line adjustments on
+  one camera (about one every 6.5 s for 2.27 ppm) could steer its phase to
+  the other's. Untested: whether a VMAX change mid-stream applies cleanly on
+  the next frame. The XTR trigger input is the hardware alternative.
 
 ### I2C, from userspace without a driver
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no

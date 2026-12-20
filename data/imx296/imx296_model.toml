@@ -44,8 +44,37 @@ status = "upstream"
 formula = "T_C = 246.312 - 0.304 * TMDOUT"   # TMDCTRL 0x301d latch, TMDOUT 0x301e (10 bit)
 
 [inck]
-status = "upstream"           # Inno-Maker RPi overlay fixed-clock 0x337f980; not yet confirmed on our boards
+status = "verified"           # 2026-12-20: Inno-Maker RPi overlay fixed-clock 0x337f980, and with these
+                              # INCKSEL values the frame period is 16666.2 us (nominal 16666.7)
 frequency_hz = 54000000
 incksel = [0xb0, 0x0f, 0xb0, 0x0c]   # mainline imx296_clk_params for 54 MHz
 ctrl418c = 168
 link_frequency_hz = 1188000000       # vendor overlay, 1 data lane
+
+[capture]
+status = "verified"           # 2026-12-20, both cameras, R39.2.2 VI
+v4l2_fourcc = "RG10"          # NVIDIA's framework has no mono format; the data is mono
+embedded_lines = 2            # overlay embedded_metadata_height; with 0 VI discards every frame
+word_layout = "(v << 6) | (v >> 4)"   # 16-bit LE, v = word >> 6 (0..1023)
+black_level_raw10 = 60        # BLKLEVEL 0x3c
+stride_bytes = 2944           # preferred_stride; the default 2912 loses 16 px of every odd row
+timestamp = "start of frame, system counter (CNTVCT, from SoC power-on), not CLOCK_MONOTONIC"
+dequeue_latency_ms_p50 = 16.4 # timestamp to dequeue: one readout (16.1 ms) + ~0.3 ms
+mmap_buffers_cached = false   # CPU pass 3.5 ms per frame vs 0.4 ms in USERPTR host memory
+skips_without_sequence_gap = true   # slow consumer: VI skips frames, sequence stays contiguous
+
+[frame_timing]
+status = "verified"           # imx296_stream / imx296_pair, 2026-12-20, 60 fps setting
+nominal_period_us = 16666.667 # VMAX 1125 x HMAX 1100 / 74.25 MHz
+period_us = [16666.160, 16666.197]          # CAM0, CAM1, against the Jetson system counter
+period_ppm_vs_nominal = [-30.4, -28.2]      # + = longer period; includes the Jetson counter's own error
+period_jitter_us_sd = 0.36    # frame-to-frame
+fps_at_30_setting = 30.000    # hw test
+
+[two_cameras]
+status = "observed"           # imx296_pair --seconds 120 --restarts 20, 2026-12-20, one run
+drift_ppm = 2.27              # CAM1 period minus CAM0 period; offset grows 2.27 us/s
+slip_full_frame_min = 122.5   # phase walks a whole frame in this time
+pair_scatter_us = 0.46        # about the drift line; per-camera scatter (1.3-1.5 us) is mostly common-mode
+restart_start_offset_ms = { median = -5.09, sd = 0.47, min = -5.35, max = -3.82 }  # CAM1 - CAM0, back-to-back starts
+locked_by_equal_settings = false   # separate crystals; only a trigger (XTR) or phase steering can lock them
