@@ -148,9 +148,37 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   configures the real lines as outputs: PCC.03 (mux select), PH.06 and PAC.00
   (enables), with no driver claiming them. The mux select rests low, which
   selects CAM0, matching a forum report that the dev kit drives it low by
-  default [R12]. **[open]** The resting levels of PH.06 and PAC.00, and whether they
-  gate the modules' power (J1 pin 11, "Power Enable"). Both sensors answer
-  without anyone driving them, so they are probably high.
+  default [R12]. `/sys/kernel/debug/gpio` does not show their levels, because
+  no consumer has claimed them.
+- **[verified 2026-12-20] The enable lines PH.06 and PAC.00 do not power or
+  reset the sensors.** A marker written to BLKLEVEL (0x3254) on each sensor
+  survived both lines being held low for 2 s, and both sensors kept answering
+  throughout. The cameras are powered permanently.
+- **[verified 2026-12-20] The enable pads are configured to drive, so the
+  module itself ignores the enable.** Read with `busybox devmem` at the pad
+  registers taken from mainline `pinctrl-tegra234.c` [R15] (bank base
+  0x2430000, AON 0xc300000; the same table gives PAC.06 = 0x2448030, the
+  address forum users confirmed [R17]):
+
+  | Pad | Register | Value | Meaning |
+  |---|---|---|---|
+  | PH.06 (CAM0_PWDN) | 0x02434008 | 0x0001 | GPIO (bit 10 = 0), not tristated (bit 4 = 0), no pull |
+  | PAC.00 (CAM1_PWDN) | 0x02448058 | 0x1003 | same, plus Schmitt input (bit 12) |
+  | PCC.03 (mux select, works) | 0x0c302038 | 0x0001 | same as PH.06 |
+
+  So the "GPIO defaults to input-only" problem reported on JetPack 6 [R17]
+  does not apply to these pads. The carrier spec routes CAM0_PWDN and
+  CAM1_PWDN to pin 6 of J20 and J21 as 1.8 V outputs, with no level shifter,
+  and the 3.3 V camera supply (pin 1) is not switched [R16]. Pin 6 of the
+  22-pin connector should reach the module's CAM_IO0 "Power Enable" (J1 pin
+  11 [R5]), since the Raspberry Pi numbering runs the other way. The module
+  stays powered with it held low, so it appears to ignore the line or hold it
+  up on board. **[open]** A multimeter on J20 pin 6 while the line toggles
+  would confirm this. Note that NVIDIA staff say the camera path does not
+  support sensor trigger mode [R18]. **For the driver:** a reset line cannot return a sensor
+  to defaults, and registers persist across driver unload and reload. So every
+  stream-on must write every register the driver depends on, trigger and
+  strobe off included, and idle means standby rather than power-off.
 - ~~**[observed 2026-12-20] Problem:** the I2C mux does not seem to isolate the
   ports ... either only one sensor is reachable, or both sensors share the
   bus.~~ Resolved below: only one sensor was ever reachable, because the probe
@@ -330,6 +358,20 @@ primary source or our own measurement agrees.
   for Intel RealSense T265/D455 on the same Jetson.
   https://github.com/sbow/realsense
   Source of the copied `gs_core`/`gs_cuda` code, tools and repo conventions.
+- **[R15]** Linux kernel, `drivers/pinctrl/tegra/pinctrl-tegra234.c` (pad
+  register offsets and bit layout):
+  <https://github.com/torvalds/linux/blob/master/drivers/pinctrl/tegra/pinctrl-tegra234.c>
+- **[R16]** NVIDIA, *Jetson Orin Nano Developer Kit Carrier Board
+  Specification*, SP-11324-001 v1.3, December 2024, section 3.2 "Camera
+  Connector" (tables 3-1, 3-2). Same document as [R7], newer revision.
+- **[R17]** NVIDIA/jetson-gpio issue #120, "GPIO not working on Jetson Orin
+  Nano Super Developer Kit", and the forum thread "Controlling GPIO output pin
+  via gpioset does not work in JP 6.x":
+  <https://github.com/NVIDIA/jetson-gpio/issues/120>,
+  <https://forums.developer.nvidia.com/t/controlling-gpio-output-pin-via-gpioset-does-not-work-in-jp-6-x/320308>
+- **[R18]** NVIDIA Developer Forums, "Can't use CAM0_PWDN on Jetson Orin Nano
+  DevKit over script":
+  <https://forums.developer.nvidia.com/t/cant-use-cam0-pwdn-on-jetson-orin-nano-devkit-over-script/285388>
 
 ## License
 
