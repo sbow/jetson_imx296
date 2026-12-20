@@ -1,0 +1,3 @@
+If you'd like to compile the `.dtbo` overlay next, you can run:
+```bash
+dtc -O dtb -o tegra234-p3767-camera-imx296-cam0.dtbo -@ tegra234-p3767-camera-imx296-cam0.dts

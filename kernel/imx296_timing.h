@@ -1,0 +1,146 @@
+/* SPDX-License-Identifier: GPL-2.0 OR MIT */
+/*
+ * IMX296 timing, exposure, gain and temperature arithmetic.
+ *
+ * Integer-only and dependency-free, so the same code runs in the kernel
+ * driver (nv_imx296.c) and in userspace (libimx296, tests/imx296_timing_test).
+ *
+ * Constants come from mainline drivers/media/i2c/imx296.c (Laurent Pinchart,
+ * GPL-2.0) and are tagged [upstream] until measured on our hardware; see the
+ * README learnings list.
+ *
+ *  - Line time is HMAX periods of an internal 74.25 MHz clock, whatever the
+ *    INCK crystal (INCK only changes the INCKSEL PLL settings).
+ *  - Frame time is VMAX lines; VMAX >= height + 30 (mainline vblank minimum).
+ *  - Exposure is (VMAX - SHS1) lines, plus a fixed 14.26 us
+ *    (Inno-Maker / Sony documentation).
+ *  - Analogue gain register: 0..480 in steps of 0.1 dB (0..48 dB).
+ *  - Temperature: T[C] = 246.312 - 0.304 * TMDOUT.
+ */
+#ifndef IMX296_TIMING_H
+#define IMX296_TIMING_H
+
+#ifdef __KERNEL__
+#include <linux/types.h>
+#include <linux/math64.h>
+typedef u32 imx296_u32;
+typedef u64 imx296_u64;
+typedef s32 imx296_s32;
+#define IMX296_DIV_U64(n, d) div64_u64((n), (d))
+#else
+#include <stdint.h>
+typedef uint32_t imx296_u32;
+typedef uint64_t imx296_u64;
+typedef int32_t imx296_s32;
+#define IMX296_DIV_U64(n, d) ((n) / (d))
+#endif
+
+#define IMX296_WIDTH 1456u
+#define IMX296_HEIGHT 1088u
+#define IMX296_OP_CLK_HZ 74250000ull   /* HMAX unit */
+#define IMX296_HMAX_DEFAULT 1100u      /* mainline; 14.815 us per line */
+#define IMX296_VBLANK_MIN 30u          /* lines */
+#define IMX296_VMAX_MAX 0xfffffu       /* 20-bit register field */
+#define IMX296_EXPOSURE_OFFSET_PS 14260000ull /* 14.26 us added to SHS lines */
+#define IMX296_GAIN_MAX 480u           /* 48.0 dB */
+
+/* Line time in picoseconds (14814815 for HMAX 1100). */
+static inline imx296_u64 imx296_line_ps(imx296_u32 hmax)
+{
+	return IMX296_DIV_U64((imx296_u64)hmax * 1000000000000ull +
+			      IMX296_OP_CLK_HZ / 2, IMX296_OP_CLK_HZ);
+}
+
+static inline imx296_u32 imx296_vmax_min(imx296_u32 height)
+{
+	return height + IMX296_VBLANK_MIN;
+}
+
+/* Frame period in picoseconds. */
+static inline imx296_u64 imx296_frame_ps(imx296_u32 vmax, imx296_u32 hmax)
+{
+	return IMX296_DIV_U64((imx296_u64)vmax * hmax * 1000000000000ull +
+			      IMX296_OP_CLK_HZ / 2, IMX296_OP_CLK_HZ);
+}
+
+/*
+ * VMAX for a requested frame rate given in micro-fps (fps * 1e6, the
+ * tegracam convention). Rounded to the nearest line, so the delivered rate is
+ * as close as the line time allows; clamped to [vmax_min, VMAX_MAX].
+ */
+static inline imx296_u32 imx296_vmax_for_ufps(imx296_u64 ufps,
+					     imx296_u32 hmax,
+					     imx296_u32 height)
+{
+	imx296_u64 den, vmax;
+
+	if (ufps == 0)
+		return IMX296_VMAX_MAX;
+	/* vmax = clk / (fps * hmax) = clk * 1e6 / (ufps * hmax) */
+	den = ufps * hmax;
+	vmax = IMX296_DIV_U64(IMX296_OP_CLK_HZ * 1000000ull + den / 2, den);
+	if (vmax < imx296_vmax_min(height))
+		vmax = imx296_vmax_min(height);
+	if (vmax > IMX296_VMAX_MAX)
+		vmax = IMX296_VMAX_MAX;
+	return (imx296_u32)vmax;
+}
+
+/* Delivered frame rate in micro-fps for a VMAX. */
+static inline imx296_u64 imx296_ufps(imx296_u32 vmax, imx296_u32 hmax)
+{
+	imx296_u64 den = (imx296_u64)vmax * hmax;
+
+	return IMX296_DIV_U64(IMX296_OP_CLK_HZ * 1000000ull + den / 2, den);
+}
+
+/*
+ * Exposure lines for a requested exposure in microseconds, rounded to the
+ * nearest line and clamped to [1, vmax] (the mainline driver's range;
+ * SHS1 = vmax - lines). Whether the sensor honours SHS1 near 0 is [open].
+ */
+static inline imx296_u32 imx296_exposure_lines(imx296_u64 exposure_us,
+					      imx296_u32 vmax,
+					      imx296_u32 hmax)
+{
+	imx296_u64 ps = exposure_us * 1000000ull, line = imx296_line_ps(hmax);
+	imx296_u64 lines;
+
+	ps = ps > IMX296_EXPOSURE_OFFSET_PS ? ps - IMX296_EXPOSURE_OFFSET_PS : 0;
+	lines = IMX296_DIV_U64(ps + line / 2, line);
+	if (lines < 1)
+		lines = 1;
+	if (lines > vmax)
+		lines = vmax;
+	return (imx296_u32)lines;
+}
+
+static inline imx296_u32 imx296_shs1(imx296_u32 lines, imx296_u32 vmax)
+{
+	return lines >= vmax ? 0 : vmax - lines;
+}
+
+/* Effective exposure in nanoseconds for a number of exposure lines. */
+static inline imx296_u64 imx296_exposure_ns(imx296_u32 lines, imx296_u32 hmax)
+{
+	return IMX296_DIV_U64((imx296_u64)lines * imx296_line_ps(hmax) +
+			      IMX296_EXPOSURE_OFFSET_PS + 500, 1000);
+}
+
+/* Gain register code for a gain in tenths of a dB, clamped to 0..480. */
+static inline imx296_u32 imx296_gain_code(imx296_s32 gain_db10)
+{
+	if (gain_db10 < 0)
+		return 0;
+	if (gain_db10 > (imx296_s32)IMX296_GAIN_MAX)
+		return IMX296_GAIN_MAX;
+	return (imx296_u32)gain_db10;
+}
+
+/* Sensor temperature in milli-degrees Celsius from the 10-bit TMDOUT. */
+static inline imx296_s32 imx296_temp_mc(imx296_u32 tmdout)
+{
+	return 246312 - 304 * (imx296_s32)(tmdout & 0x3ff);
+}
+
+#endif /* IMX296_TIMING_H */

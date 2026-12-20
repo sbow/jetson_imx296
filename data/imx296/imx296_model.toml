@@ -1,0 +1,48 @@
+# IMX296 (Inno-Maker CAM-IMX296Mono-GS) on a Jetson Orin Nano Super, as
+# measured here. One file for mocks, simulators, hot-path constants and
+# filter configuration. Every value carries a status:
+#   verified = measured on our hardware and cross-checked
+#   observed = measured on our hardware, not yet repeated or explained
+#   upstream = from mainline drivers/media/i2c/imx296.c or vendor documents
+#   open     = an unanswered question
+# Checked by ctest (must parse as TOML).
+
+[meta]
+schema = 1
+hardware = "2x Inno-Maker CAM-IMX296Mono-GS on CAM0/CAM1, no trigger wiring"
+host = "Jetson Orin Nano Engineering Reference Developer Kit Super, L4T R39.2.2, kernel 6.8.12-1029-tegra"
+updated = "2026-12-20"
+
+[sensor]
+status = "upstream"           # except where noted
+model = "IMX296LLR"
+sensor_info = 0xca00          # verified 2026-12-20: 0x3148 reads 0xca00 (IMX296LL, mono)
+eeprom_blank = true           # observed 2026-12-20: 0x50-0x53 all 0xff, no calibration data
+width = 1456
+height = 1088
+pixel_pitch_um = 3.45
+format = "RAW10"
+csi_lanes = 1
+i2c_address = 0x1a
+
+[timing]
+status = "upstream"
+op_clock_hz = 74250000        # HMAX unit, independent of INCK
+hmax = 1100
+line_us = 14.8148
+vblank_min_lines = 30
+max_fps_full_frame = 60.3757  # VMAX 1118
+exposure_offset_us = 14.26    # added to (VMAX - SHS1) lines
+
+[gain]
+status = "upstream"
+register_max = 480
+step_db = 0.1
+
+[temperature]
+status = "upstream"
+formula = "T_C = 246.312 - 0.304 * TMDOUT"   # TMDCTRL 0x301d latch, TMDOUT 0x301e (10 bit)
+
+[inck]
+status = "open"               # read the crystal on the PCB; docs say 37.125 MHz
+candidates_hz = [37125000, 54000000, 74250000]
