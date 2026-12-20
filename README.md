@@ -1,4 +1,4 @@
-# IMX296 Jetson Orin Nano Super Driver and Characterization
+# IMX296 Mono (IMX296LLR) Jetson Orin Nano Super Driver and Characterization
 
 A driver, tests and measured characterization for two Sony IMX296LLR global
 shutter monochrome cameras (Inno-Maker CAM-IMX296Mono-GS) on an NVIDIA Jetson
@@ -443,6 +443,55 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
     `imx296_pair_test`).
   - The XTR trigger input remains the hardware route to sub-line sync.
 
+### Review of the R23/R25 findings on our hardware
+[R23]'s changelog reports fixes made on colour sensors with JetPack 6. Ours
+follows mainline [R1] on each point, so each was checked here:
+- **[verified 2026-12-20] Exposure control works and is linear.** R23 had a
+  bug that left exposure stuck. CAM0, gain 0, fixed scene: signal above the
+  black level 1.3, 3.4, 7.0, 14.2, 28.5, 57.5, 116.1, 234.2 at 100, 250,
+  500, 1000, 2000, 4000, 8000, 16000 us, doubling with each doubling of
+  exposure.
+- **[verified 2026-12-20] No "black line" here.** R23 saw one bad row on
+  every capture and changed `0x30af` to `0x0b` (the RPi production value,
+  a Sony fix for a missing MIPI frame-end packet with fast trigger) and
+  wrote `MIPIC_AREA3W` (0x4182). With mainline's `0x30af = 0x09`, 40
+  frames per camera show no row more than 2 counts from its neighbours,
+  and those follow scene edges. `MIPIC_AREA3W` already reads 0x0440
+  (1088) at power-on and while streaming, so it needs no write.
+  **[open]** Whether `0x0b` matters once trigger mode is used.
+- **[upstream 2026-12-20] The auto black-level servo may oscillate.** R23
+  measured BLKLEVELAUTO (on in mainline and in our driver) swinging
+  +-1.5 counts at 7-9 Hz at low gain and +-35 counts at 38-44 Hz at 30 dB,
+  with capped-lens dark frames and a mid-stream on/off A/B, and turned it
+  off (cost: no compensation of slow thermal drift). **[open]** Repeat the
+  A/B on our mono sensors with the lens capped, as part of the dark-frame
+  work, before changing the driver.
+- **[upstream 2026-12-20] GAINDLY.** Our driver uses mainline's 0x08 (gain
+  applies immediately, possibly mid-frame); the RPi production driver and
+  R23 use 0x09 (gain latched at the frame boundary, with exposure).
+  **[open]** Measure which frame a gain change lands on with each setting
+  (exposure and gain characterization) and adopt 0x09 if 0x08 splits a
+  frame.
+- **[verified 2026-12-20]** R23's "fuse ID" control is SENSOR_INFO
+  (0x3148), which reads 0xca00 on both our sensors; it does not tell
+  units apart. Our 0x314e-0x3154 values do (see "I2C" below).
+- **[upstream 2026-12-20]** [R23] and [R25] work around V4L2 skipping a
+  control write when the value is unchanged by setting value-1 and then
+  the value. `nv_imx296` does not need this: `set_mode` writes the stored
+  values at every stream start.
+- **[upstream 2026-12-20]** [R25] gets zero-copy by allocating an
+  `NvBufSurface` first and setting `preferred_stride` to its pitch, then
+  queueing the surfaces as `V4L2_MEMORY_DMABUF`. That is the route for
+  `memory:NVMM` / GStreamer interop; for CUDA alone our USERPTR into
+  `cudaHostAlloc` memory is simpler. R25 also sets `preferred_stride` again
+  after `S_FMT`, in case the driver only applies it then; ours is checked
+  after `S_FMT` (`bytesperline` must be 64-aligned), so a failure would show.
+- **[upstream 2026-12-20]** R23 documents an external (XTR) fast-trigger
+  mode for the Raspberry Pi board: active-low 1.8 V input, pulse width =
+  exposure (+14.26 us), driven through an inverting level stage. The
+  Inno-Maker module brings its trigger out differently (see "Vendor
+  hardware"), so only the sensor side carries over.
+
 ### I2C, from userspace without a driver
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no
   overlay, as user `jetson` in groups `i2c` and `gpio`. CTRL00 (0x3000) reads
@@ -735,13 +784,27 @@ primary source or our own measurement agrees.
   (Orin NX, JetPack 5.1.2, unresolved Y10 patch):
   <https://forums.developer.nvidia.com/t/monochrome-camera-with-pixel-format-y10/326274>
 - **[R23]** peclatj, `jetson-orin-nano-devkit-imx296-rpi-global-shutter`
-  (tegracam IMX296 driver and overlays, colour IMX296LQ, JetPack 6):
+  (tegracam IMX296 driver and overlays, colour IMX296LQ, JetPack 6; Orin
+  NX and Orin Nano). Includes, merged 2026-09-06, the fixes of
+  W. R. Seal-Foss's fork (`sealfoss/jetson-orin-nano-devkit-imx296-rpi-global-shutter`):
+  annotated register table, BLKLEVELAUTO off, GAINDLY 1-frame, `0x30af`
+  and `MIPIC_AREA3W` changes, 1280x720 at 90 fps mode, experimental
+  external trigger and its how-to. Its README says the mono IMX296LL and
+  two-camera streaming were not hardware-tested there. Consulted for
+  register values and findings; no code taken:
   <https://github.com/peclatj/jetson-orin-nano-devkit-imx296-rpi-global-shutter>
 - **[R24]** clydemcqueen, `imx296` (backport of the mainline driver plus
   Orin Nano overlays, Raspberry Pi GS camera, JetPack 6.1; its README says
   it is in development and does not yet load). Consulted for overlay values
   only; no code taken:
   <https://github.com/clydemcqueen/imx296>
+- **[R25]** sealfoss, `GStreamer-NV-IMX296-Camera-Source`
+  (`nvimx296camerasrc`, MIT): GStreamer source for R23's driver with a
+  fused CUDA ISP (debayer, RPi tuning colour) and NV12 `memory:NVMM` output;
+  zero-copy via `V4L2_MEMORY_DMABUF` into `NvBufSurface`s whose pitch is
+  imposed with `preferred_stride`. Colour only (no mono path). Consulted;
+  no code taken:
+  <https://github.com/sealfoss/GStreamer-NV-IMX296-Camera-Source>
 
 ### This project's lineage
 - **[R14]** `realsense`: the author's earlier driver and characterization work
