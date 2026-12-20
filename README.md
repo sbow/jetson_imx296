@@ -145,6 +145,38 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
 - **[open]** The vendor tools don't mention the device at `0x37`. Their old
   overlay lists an "inno,imx296-i2c" (ATSHA204) at `0x64`, which does not
   answer here.
+- **[upstream 2026-12-20]** `0x37` is on the camera module, not the carrier.
+  The vendor manual's `i2cdetect` of a Pi 5 camera bus, where each port has its
+  own bus, shows it next to the sensor and EEPROM. It is undocumented. Full
+  vendor review: [`docs/innomaker_review.md`](docs/innomaker_review.md).
+
+### Vendor hardware (from the Inno-Maker manual, see the review)
+- **[upstream 2026-12-20]** **External trigger (J3) must idle high.** TRIG+
+  drives an optocoupler LED (200 Ω on board). Its output follows TRIG+ without
+  inversion and has a 10 kΩ pull-down. Exposure = low pulse width + 14.26 us,
+  and the frame rate follows the pulse rate. Left unconnected, the trigger
+  input is held low. Idle-high draws about 10 mA at 3.3 V. **[open]** Can a
+  Jetson 40-pin GPIO drive that?
+- **[verified 2026-12-20]** The vendor `imx296_trigger` binary (disassembled)
+  writes 0x300A=1, 0x3000=1, 0x3000=0, 0x300B=TRIGEN, 0x30AE=LOWLAGTRG,
+  0x300A=0. In mainline names: XMSTA stop, standby toggle, TRIGEN, fast
+  trigger, XMSTA start. It uses `I2C_SLAVE_FORCE`, writing past any bound
+  driver. The comments in `i2c.py` mislabel 0x300A as "register hold".
+- **[upstream 2026-12-20]** On the Pi, trigger and strobe registers written
+  from userspace only stick because `dtoverlay=imx296,always-on` keeps the
+  sensor powered. A tegracam driver power-cycles the sensor and rewrites it at
+  stream-on, so **trigger and strobe have to be driver controls**.
+- **[upstream 2026-12-20]** Strobe (J2) is an open-collector optocoupler
+  output, 50 mA maximum. Its registers match mainline: CTRLTOUT 0x3026=0x0F,
+  CTRLTRIG 0x3029=0x21, PULSE1/2 0x306D/0x3079, and UP/DN in lines (vendor
+  default 0 to 300 lines). With a 3.3 V pull-up into a Jetson GPIO it gives
+  kernel-timestamped frame timing for each camera, a planned characterization
+  tool. **[open]** The PULSE reference point is undocumented.
+- **[upstream 2026-12-20]** J1 pin 11 is CAM_IO0 "Power Enable" and pin 12 is
+  CAM_IO1 "LED". The connector carries 2 data lanes, but the sensor uses 1.
+- **[upstream 2026-12-20]** Lens: M12, 2.8 mm, F2.2, about 148° diagonal, TV
+  distortion < −17%. **There is no IR-cut filter on the mono version.**
+  Calibrate with a wide-angle or fisheye model.
 
 ## Provenance
 

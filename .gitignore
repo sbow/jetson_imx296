@@ -25,3 +25,6 @@ imx296_*.toml
 imx296_*.csv
 imx296_*.log
 !data/imx296/imx296_model.toml
+
+# Vendor documents: copyrighted, linked from docs/innomaker_review.md instead
+docs/*.pdf
