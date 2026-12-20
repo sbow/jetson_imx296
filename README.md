@@ -6,8 +6,9 @@ Orin Nano Super developer kit. JetPack ships no IMX296 driver, and documented,
 working setups for this board are hard to find.
 
 **Status (2026-12-20): bring-up.** Both sensors answer on I2C from userspace,
-each on its own mux channel.
-No kernel driver or overlay exists yet. See [`docs/install.md`](docs/install.md)
+each on its own mux channel. The kernel driver (`kernel/nv_imx296.c`), the
+dual-camera overlay and the install script are written and build cleanly, but
+have **not yet been booted on hardware**. See [`docs/install.md`](docs/install.md)
 for the current working method; it is kept up to date with every change.
 
 ## Contents
@@ -26,7 +27,12 @@ for the current working method; it is kept up to date with every change.
     ./init.sh                       # build userspace libraries and tools, run unit tests (-DGS_WITH_CUDA=OFF to skip CUDA)
     tools/imx296_i2c_probe.sh       # no driver needed: sensor identity, temperature, EEPROM on each port
 
-Installing the driver and overlay: [`docs/install.md`](docs/install.md) (in progress).
+    make -C kernel && dt/build.sh   # build the kernel module and the overlay
+    sudo setup/install.sh           # install them and add an "imx296" boot entry ("primary" untouched)
+
+Read [`docs/install.md`](docs/install.md) before installing: it explains each
+step, how to pick the boot entry, and how to roll back. Untested on hardware
+so far.
 
 ## Characterization
 
@@ -48,9 +54,12 @@ checks it.
 
 | Path | Contents |
 |---|---|
+| `kernel/nv_imx296.c`, `imx296_mode_tbls.h`, `Makefile` | tegracam sensor driver `nv_imx296.ko` (GPL-2.0) |
 | `kernel/imx296_timing.h` | Integer timing math shared by the kernel driver and userspace |
 | `src/core/` | `gs_core`: `BufferAllocator`, `ClockEstimator`, `ThreadSchedule`, Allan deviation (copied, see Provenance) |
 | `src/cuda/` | `gs_cuda` (optional): CUDA pinned allocator, GPU frame statistics |
+| `dt/` | Device-tree overlay source for both cameras, `build.sh` |
+| `setup/install.sh` | Installs the module and overlay, adds or removes the `imx296` boot entry |
 | `tools/imx296_i2c_probe.sh` | Userspace I2C probe of both ports (no driver) |
 | `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
 | `tests/` | Unit tests and the CUDA-free invariant check; run with `ctest` |
@@ -135,6 +144,85 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   `OVERLAYS` line, so UEFI supplies the device tree. The symbols a camera
   overlay patches are present: `cam_i2c`, `gpio`, `gpio_aon`. The camera I2C
   bus runs at 400 kHz. `jetson-io` needs root (read/write on `/boot`).
+
+### NVIDIA camera framework (tegracam), for the driver
+- **[verified 2026-12-20] NVIDIA's camera framework has no mono pixel
+  format; NVIDIA's supported route for mono sensors is to declare them as
+  Bayer.** Checked at every layer:
+  - R39.2.2 binary: `tegra-camera.ko` (which holds the sensor, camera_common
+    and VI code) contains the Bayer fourccs (`RG10` x3, `BA10`, `RG12`) and
+    YUV ones, and **no** `Y10 `, `GREY`, `Y12 `, `Y16 ` or `Y10B`. Its
+    device-tree format strings are `bayer_*`, `rgb_rgb88824`, `yuv_*`,
+    `RAW10` and `RAW16` only.
+  - `rel-38` source [R19]: `extract_pixel_format` (sensor_common.c),
+    `camera_common_color_fmts` and `vi5_formats.h` have no Y/GREY entries.
+  - NVIDIA staff on the forums: "we've enable monochrome sensor support with
+    bayer formats" [R21]; for a mono IMX296, "The mode_type is correct if it's
+    Bayer sensor" [R20]. The CCCC demosaic override they also give
+    (`/var/nvidia/nvcam/settings/camera_overrides.isp`) only matters for
+    Argus/ISP, which this project does not use. Users who patched in Y10/GREY
+    (camera_common.c, sensor_common.c, vi5_formats.h, which means rebuilding
+    NVIDIA's `tegra-camera.ko`) hit "Unsupported pixel format" / "Could not
+    initialize sensor properties", and none of those threads reports success
+    [R22]; staff also note v4l2src has no Y10.
+  - The community IMX296 port for this dev kit [R23] uses the same
+    declaration (`bayer`/`rggb`, RG10) and the same link values as our overlay
+    (`serial_b` with `lane_polarity 6`, 1 lane, `pix_clk_hz 118800000`,
+    `line_length 1760`, `mclk_khz 54000`); it was tested only with the colour
+    IMX296LQ.
+
+  So the overlay declares RAW10 Bayer RGGB. On the CSI link a mono sensor
+  sends the same RAW10 data type, so the pixels are unchanged; userspace
+  treats the "RG10" frames as mono. Patching a Y10 format in would mean
+  replacing NVIDIA's prebuilt `tegra-camera.ko`, which is not worth the risk
+  for a label.
+- **[upstream 2026-12-20] tegracam calls a driver's control setters only while
+  the sensor is powered, and does not replay them at stream start** [R19]
+  (`tegracam_set_ctrls` returns early when powered off; `v4l2sd_stream` calls
+  `set_mode` then `start_streaming`). A value set between streams would never
+  reach the sensor. `nv_imx296` reads the current gain, exposure and frame rate
+  from the control handler in `set_mode` and writes them itself.
+- **[verified 2026-12-20] R39 changed the camera power-rail structs to GPIO
+  descriptors.** The installed `camera_common.h` has `pwdn_gpiod`/`reset_gpiod`
+  where `rel-38` has integer GPIO numbers, so `rel-38` driver sources do not
+  build unchanged; `nv_imx296` uses `devm_gpiod_get_optional(dev, "reset")`.
+  The shipped `nv_imx219.ko` imports `gpiod_get`, consistent with this.
+- **[verified 2026-12-20]** `camera_common_s_power` always calls
+  `camera_common_mclk_enable`, which is harmless with no `mclk` property
+  (`clk_set_rate` and `clk_prepare_enable` accept a NULL clock). The module
+  has its own oscillator, so the overlay gives Tegra no clock to drive.
+- **[upstream 2026-12-20]** The Raspberry Pi overlay for this module [R2]
+  uses `clock-noncontinuous` and one data lane, so ours sets
+  `discontinuous_clk = "yes"`, `num_lanes = "1"`, and `bus-width = <1>` on the
+  NVCSI and VI endpoints. `pix_clk_hz` = 1188 Mbps / 10 bits = 118.8 MHz, and
+  `line_length` = HMAX 1100 x 118.8 MHz / 74.25 MHz = 1760.
+- **[observed 2026-12-20]** NVIDIA's dual IMX219 overlay sets
+  `lane_polarity = "6"` on CAM0 only. That is a property of the carrier's
+  routing, so our overlay keeps it.
+- **[verified 2026-12-20]** Our overlay applies cleanly with `fdtoverlay` to
+  both `/boot/dtb/kernel_tegra234-p3768-0000+p3767-0005-nv-super.dtb` and the
+  live tree, and the merged result differs from NVIDIA's dual IMX219 overlay
+  only in the sensor nodes, lane count and lens node. Not yet booted.
+
+- **[verified 2026-12-20] `tegra-camera.ko` is NVIDIA's whole camera capture
+  stack, not just a helper library.** It holds the VI capture driver (which
+  hands capture requests to the camera RTCPU firmware via `capture-ivc` and
+  `tegra-camera-rtcpu`), the NVCSI setup, the V4L2 video devices and media
+  graph, videobuf2 buffers, and the tegracam/camera_common sensor framework.
+  It is loaded on a stock boot (used by `nvhost_vi5`, `nvhost_nvcsi`,
+  `nvhost_isp5`). Mainline Linux has no alternative for Orin:
+  `drivers/staging/media/tegra-video` supports only Tegra20 and Tegra210, and
+  `CONFIG_VIDEO_TEGRA` is not set in this kernel.
+- **[upstream 2026-12-20] The sensor driver must be tegracam/camera_common
+  based.** NVIDIA's VI channel code calls `to_camera_common_data()` on the
+  sensor subdev and reads its device-tree mode properties (lanes, pixel
+  clock, format) from `sensor_props` (`vi/channel.c` [R19]). A plain
+  mainline-style V4L2 sensor driver would not provide them.
+- **[upstream 2026-12-20] Frame timestamps are the hardware start-of-frame
+  time** reported by the capture firmware (`vb2 timestamp = sof_timestamp`
+  in `vi/vi5_fops.c` [R19]); EOF is traced too. The VI device has an
+  "Override capture timeout ms" control, relevant for trigger mode, where
+  frames only arrive on a trigger.
 
 ### I2C, from userspace without a driver
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no
@@ -274,6 +362,46 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   distortion < −17%. **There is no IR-cut filter on the mono version.**
   Calibrate with a wide-angle or fisheye model.
 
+## Non goals
+
+### Replacing NVIDIA's `tegra-camera.ko`
+
+This project ships a sensor driver (`nv_imx296.ko`) that plugs into NVIDIA's
+camera stack. It does not patch, rebuild or replace NVIDIA's prebuilt
+`tegra-camera.ko`, even where that would remove a limitation.
+
+**Why:**
+- **It is the whole capture path, and nothing else can drive it.**
+  `tegra-camera.ko` contains the VI capture driver (which talks to the camera
+  RTCPU firmware), the NVCSI setup, the `/dev/videoN` devices and media
+  graph, the frame buffers, hardware start-of-frame timestamps, capture
+  timeout and error recovery, and the tegracam sensor framework. Mainline
+  Linux has no replacement for Orin: `drivers/staging/media/tegra-video`
+  supports only Tegra20 and Tegra210, and is not built in this kernel. See
+  the learnings under "NVIDIA camera framework".
+- **The sensor driver has to fit NVIDIA's framework anyway.** NVIDIA's VI
+  code reads the sensor's mode properties through `to_camera_common_data()`
+  [R19], so even a stock-module setup needs a tegracam sensor driver.
+- **The gains would be cosmetic.** The main limitation found so far is that
+  NVIDIA's framework has no mono pixel format. Users who patched one in had
+  to rebuild `tegra-camera.ko` and still hit "Unsupported pixel format"
+  errors [R22]. NVIDIA's supported route for mono sensors is to declare them
+  as Bayer [R20], [R21]. The RAW10 data on the CSI link is the same either
+  way, so the only gain would be a label: frames say "RG10" instead of
+  "Y10", and our software treats them as mono.
+- **The cost and risk are high.** NVIDIA publishes no R39 source for this
+  module (the nearest is the `rel-38` mirror [R19]), many other NVIDIA
+  modules depend on it, and a mismatch in its shared structures compiles
+  cleanly and then corrupts kernel memory. A replaced module would also have
+  to be rebuilt and re-validated after every JetPack update, and users of
+  this repo would be running modified NVIDIA code rather than the stock
+  module.
+
+The limitations we accept instead, and how we handle them, are in the
+learnings: the Bayer label for mono data, tegracam not passing control
+changes to the driver while the sensor is off, and the `conftest.h`
+stand-in that must be re-checked after JetPack updates.
+
 ## Provenance
 
 `src/core/*`, `src/cuda/*`, `tools/load_generator.*`, `tools/gs_load.cc`
@@ -339,6 +467,19 @@ primary source or our own measurement agrees.
   `camera_common.h`, `Module.symvers`. The framework our driver builds on.
 - **[R10]** Kernel headers (`linux-headers-6.8.12-1029-tegra` [R6]),
   `include/dt-bindings/gpio/tegra234-gpio.h`. The local copy of [R3].
+- **[R15]** Linux kernel, `drivers/pinctrl/tegra/pinctrl-tegra234.c` (pad
+  register offsets and bit layout):
+  <https://github.com/torvalds/linux/blob/master/drivers/pinctrl/tegra/pinctrl-tegra234.c>
+- **[R16]** NVIDIA, *Jetson Orin Nano Developer Kit Carrier Board
+  Specification*, SP-11324-001 v1.3, December 2024, section 3.2 "Camera
+  Connector" (tables 3-1, 3-2). Same document as [R7], newer revision.
+- **[R19]** NVIDIA out-of-tree kernel sources (`linux-nv-oot`), branch
+  `rel-38`, via the OE4T mirror: `drivers/media/i2c/nv_imx219.c` (the
+  template for our driver), `drivers/media/platform/tegra/camera/`
+  (`camera_common.c`, `sensor_common.c`, `tegracam_*.c`). No R39 branch is
+  mirrored; its headers match the installed R39 ones except for the GPIO
+  descriptors noted in the learnings.
+  <https://github.com/OE4T/linux-nv-oot/tree/rel-38>
 
 ### Secondary: forums and third-party documentation
 - **[R11]** Seeed Studio, *reComputer J401 carrier board: interfaces usage*.
@@ -352,18 +493,6 @@ primary source or our own measurement agrees.
   Jetson Orin Nano device tree*.
   https://forums.developer.nvidia.com/t/moving-csi-2-camera-from-cam0-to-cam1-in-jetson-orin-nano-device-tree/329275
   CAM1 needs the `i2c@1` mux channel (`reg = <1>`).
-
-### This project's lineage
-- **[R14]** `realsense`: the author's earlier driver and characterization work
-  for Intel RealSense T265/D455 on the same Jetson.
-  https://github.com/sbow/realsense
-  Source of the copied `gs_core`/`gs_cuda` code, tools and repo conventions.
-- **[R15]** Linux kernel, `drivers/pinctrl/tegra/pinctrl-tegra234.c` (pad
-  register offsets and bit layout):
-  <https://github.com/torvalds/linux/blob/master/drivers/pinctrl/tegra/pinctrl-tegra234.c>
-- **[R16]** NVIDIA, *Jetson Orin Nano Developer Kit Carrier Board
-  Specification*, SP-11324-001 v1.3, December 2024, section 3.2 "Camera
-  Connector" (tables 3-1, 3-2). Same document as [R7], newer revision.
 - **[R17]** NVIDIA/jetson-gpio issue #120, "GPIO not working on Jetson Orin
   Nano Super Developer Kit", and the forum thread "Controlling GPIO output pin
   via gpioset does not work in JP 6.x":
@@ -372,6 +501,25 @@ primary source or our own measurement agrees.
 - **[R18]** NVIDIA Developer Forums, "Can't use CAM0_PWDN on Jetson Orin Nano
   DevKit over script":
   <https://forums.developer.nvidia.com/t/cant-use-cam0-pwdn-on-jetson-orin-nano-devkit-over-script/285388>
+
+- **[R20]** NVIDIA Developer Forums, "What are mode_type/pixel_phase of
+  monochrome sensors?" (Orin NX, mono IMX296, JetPack 5.1.2):
+  <https://forums.developer.nvidia.com/t/what-are-mode-type-pixel-phase-of-monochrome-sensors/299729>
+- **[R21]** NVIDIA Developer Forums, "How to adapt Monochrome Cameras?" (AGX
+  Orin):
+  <https://forums.developer.nvidia.com/t/how-to-adapt-monochrome-cameras/257981>
+- **[R22]** NVIDIA Developer Forums, "Monochrome camera with pixel format Y10"
+  (Orin NX, JetPack 5.1.2, unresolved Y10 patch):
+  <https://forums.developer.nvidia.com/t/monochrome-camera-with-pixel-format-y10/326274>
+- **[R23]** peclatj, `jetson-orin-nano-devkit-imx296-rpi-global-shutter`
+  (tegracam IMX296 driver and overlays, colour IMX296LQ, JetPack 6):
+  <https://github.com/peclatj/jetson-orin-nano-devkit-imx296-rpi-global-shutter>
+
+### This project's lineage
+- **[R14]** `realsense`: the author's earlier driver and characterization work
+  for Intel RealSense T265/D455 on the same Jetson.
+  https://github.com/sbow/realsense
+  Source of the copied `gs_core`/`gs_cuda` code, tools and repo conventions.
 
 ## License
 
