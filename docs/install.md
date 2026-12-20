@@ -127,6 +127,23 @@ Jetson's RXD, pin 4 its TXD; carrier spec SP-11324-001, table 3-4). Pick "IMX296
 DKMS packaging, so the module is rebuilt after kernel updates, is to come.
 Until then, rerun steps 2 and 3 after a JetPack or kernel update.
 
+**Updating the driver** (after a `git pull` that changes `kernel/`), without
+a reboot:
+
+    make -C kernel && sudo setup/install.sh   # rebuild, copy, depmod; the boot entry is rewritten unchanged
+    sudo rmmod nv_imx296 && sudo modprobe nv_imx296
+    sudo dmesg | tail                         # both sensors "found IMX296LL" and "bound"
+
+Stop every camera client first (our tools, `v4l2-ctl`, GStreamer, Argus
+applications): [R23](../README.md#resources) reports a kernel panic when the module is removed
+while an Argus client is running. An idle `nvargus-daemon` was fine here.
+After a reload the `/dev/videoN` numbers can change (CAM0 moved from
+video2 to video5); the tools find the cameras by port. Rebooting into the
+`imx296` entry works too. (Reload verified 2026-12-20; `install.sh` over an
+existing install verified earlier.) The 2026-12-20 driver adds group hold
+and GAINDLY 1-frame, so gain and exposure written together land on the same
+frame; `ctest -L hw` checks it.
+
 ## 4. Verify (after booting the `imx296` entry)
 
 **Prerequisite:** `sudo apt install v4l-utils` (for `v4l2-ctl`).

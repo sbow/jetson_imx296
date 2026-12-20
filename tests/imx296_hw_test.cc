@@ -2,12 +2,16 @@
 // Hardware smoke test (ctest label "hw"). Skips (exit 77) when no IMX296 is
 // present, e.g. when booted from the "primary" entry. For each camera, then
 // both at once: frames at the requested rate with no drops or VI errors,
-// correct pixel layout, complete rows, and a control round trip.
+// correct pixel layout, complete rows, a control round trip, and that gain
+// and exposure written together take effect on the same frame (needs a lit
+// scene; skipped when it is too dark).
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -115,6 +119,108 @@ void CheckCapture(const char* label, im::Imx296Camera& cam, Capture& cap,
   Check(zero_frac < 1e-4, p + "no zeroed pixels (complete rows)");
 }
 
+/// Exposure request (us) for exactly @p lines: 14.815 us lines + 14.26 us.
+int64_t RequestForLines(int lines) {
+  return std::llround(lines * 1100 * 1e6 / 74.25e6 + 14.26);
+}
+
+/// Gain +6 dB with exposure halved, written together from a frame callback
+/// (SetControls uses the driver's group hold): every following frame keeps
+/// the same level. A frame with one change and not the other is off by
+/// +93% or -50%. Returns false when the scene is too dark to tell.
+bool CheckAtomicControls(im::Imx296Camera& cam, const char* port) {
+  constexpr double kBlack = 60;
+  struct Shared {
+    std::mutex mu;
+    std::condition_variable cv;
+    std::vector<std::pair<uint32_t, double>> means;  // (sequence, mean)
+    std::function<void()> action;
+    uint32_t action_seq = 0;
+  } sh;
+  im::StreamConfig cfg;
+  cfg.controls = {.gain = 60, .exposure_us = 2000, .frame_rate = 60.0};
+  cfg.on_frame = [&](const im::Frame& f) {
+    std::function<void()> act;
+    {
+      std::lock_guard<std::mutex> l(sh.mu);
+      act = std::move(sh.action);
+      sh.action = nullptr;
+    }
+    if (act) act();
+    double sum = 0;
+    size_t n = 0;
+    for (int y = 0; y < f.height; y += 8) {
+      const uint16_t* row = reinterpret_cast<const uint16_t*>(
+          reinterpret_cast<const uint8_t*>(f.data) + size_t(y) * f.stride_bytes);
+      for (int x = 0; x < f.width; x += 8, ++n) sum += row[x] >> 6;
+    }
+    std::lock_guard<std::mutex> l(sh.mu);
+    if (act) sh.action_seq = f.sequence;
+    sh.means.push_back({f.sequence, sum / n});
+    sh.cv.notify_all();
+  };
+  const auto wait_frames = [&](size_t count) {
+    std::unique_lock<std::mutex> l(sh.mu);
+    const size_t target = sh.means.size() + count;
+    return sh.cv.wait_for(l, std::chrono::seconds(2), [&] { return sh.means.size() >= target; });
+  };
+  const auto mean_last = [&](size_t count) {
+    std::lock_guard<std::mutex> l(sh.mu);
+    double m = 0;
+    for (size_t i = sh.means.size() - count; i < sh.means.size(); ++i) m += sh.means[i].second;
+    return m / count;
+  };
+  if (!cam.StartStreaming(cfg).ok) return false;
+  wait_frames(10);
+  // Pick 2L lines at +6 dB for ~150 counts above black (at most 400 lines).
+  const double per_us = std::max(1e-6, (mean_last(4) - kBlack) / 2000.0);
+  const int two_l =
+      2 * std::clamp(int(std::lround(150 / per_us / 14.815 / 2)), 2, 200);
+  bool ok_scene = true;
+  std::vector<double> worst;
+  {
+    std::string err;
+    cam.SetControls({.gain = 60, .exposure_us = RequestForLines(two_l), .frame_rate = {}}, &err);
+    wait_frames(8);
+    if (mean_last(4) - kBlack < 20) ok_scene = false;  // too dark: skip
+  }
+  for (int r = 0; ok_scene && r < 8; ++r) {
+    const bool to_b = r % 2 == 0;
+    {
+      std::lock_guard<std::mutex> l(sh.mu);
+      sh.action_seq = 0;
+      sh.action = [&cam, to_b, two_l] {
+        std::string err;
+        cam.SetControls({.gain = to_b ? 120 : 60,
+                         .exposure_us = RequestForLines(to_b ? two_l / 2 : two_l),
+                         .frame_rate = {}},
+                        &err);
+      };
+    }
+    wait_frames(8);
+    std::lock_guard<std::mutex> l(sh.mu);
+    const uint32_t n = sh.action_seq;
+    double before = 0, w = 0;
+    int nb = 0;
+    for (const auto& [seq, m] : sh.means)
+      if (seq + 3 > n && seq <= n) before += m, ++nb;
+    before /= std::max(1, nb);
+    for (const auto& [seq, m] : sh.means)
+      if (seq > n && seq <= n + 5) w = std::max(w, std::fabs((m - before) / (before - kBlack)));
+    worst.push_back(w);
+  }
+  cam.StopStreaming();
+  if (!ok_scene) {
+    std::printf("    %s: scene too dark for the gain/exposure frame check, skipped\n", port);
+    return false;
+  }
+  const double w = *std::max_element(worst.begin(), worst.end());
+  std::printf("    %s: gain +6 dB with exposure / 2 (%d <-> %d lines): worst frame %.1f%% off\n",
+              port, two_l, two_l / 2, 100 * w);
+  Check(w < 0.1, std::string(port) + ": gain and exposure written together land on one frame");
+  return true;
+}
+
 }  // namespace
 
 int main() {
@@ -154,6 +260,7 @@ int main() {
     at30.frame_rate = 30.0;
     if (Stream(*cam, c30, 2.0, at30))
       CheckCapture((std::string(port) + " @30").c_str(), *cam, c30, 30.0, 55);
+    CheckAtomicControls(*cam, port);
     cam->SetControls({.gain = 0, .exposure_us = 10000, .frame_rate = 60.0}, &err);
   }
 

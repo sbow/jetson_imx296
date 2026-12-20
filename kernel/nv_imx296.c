@@ -78,6 +78,7 @@
 #define IMX296_GAIN			0x3204	/* 16-bit */
 #define IMX296_GAINDLY			0x3212
 #define IMX296_GAINDLY_NONE		0x08
+#define IMX296_GAINDLY_1FRAME		0x09
 #define IMX296_PGCTRL			0x3238
 #define IMX296_PGCTRL_CLKEN		BIT(2)
 #define IMX296_BLKLEVEL			0x3254	/* 16-bit */
@@ -103,6 +104,7 @@ static const u32 ctrl_cid_list[] = {
 	TEGRA_CAMERA_CID_EXPOSURE,
 	TEGRA_CAMERA_CID_FRAME_RATE,
 	TEGRA_CAMERA_CID_SENSOR_MODE_ID,
+	/* GROUP_HOLD: tegracam adds it itself and rejects a duplicate. */
 };
 
 struct imx296 {
@@ -112,6 +114,7 @@ struct imx296 {
 	struct tegracam_device		*tc_dev;
 	u32				vmax;		/* lines */
 	s64				exposure_us;	/* last requested */
+	bool				group_hold;	/* REGHOLD held by userspace */
 };
 
 static const struct regmap_config sensor_regmap_config = {
@@ -197,11 +200,14 @@ static int imx296_apply_timing(struct imx296 *priv, u32 vmax, s64 exposure_us)
 				      IMX296_HMAX_DEFAULT);
 	shs1 = imx296_shs1(lines, vmax);
 
-	imx296_write(s_data, IMX296_CTRL08, 1, IMX296_CTRL08_REGHOLD, &err);
+	/* Inside a userspace group hold, the release comes from it. */
+	if (!priv->group_hold)
+		imx296_write(s_data, IMX296_CTRL08, 1, IMX296_CTRL08_REGHOLD,
+			     &err);
 	imx296_write(s_data, IMX296_VMAX, 3, vmax, &err);
 	imx296_write(s_data, IMX296_SHS1, 3, shs1, &err);
 	/* Release the hold even if a write failed. */
-	{
+	if (!priv->group_hold) {
 		int err2 = 0;
 
 		imx296_write(s_data, IMX296_CTRL08, 1, 0, &err2);
@@ -219,10 +225,24 @@ static int imx296_apply_timing(struct imx296 *priv, u32 vmax, s64 exposure_us)
 	return 0;
 }
 
+/*
+ * Group hold (TEGRA_CAMERA_CID_GROUP_HOLD): REGHOLD from 1 to 0 around
+ * several control writes, so that exposure (VMAX, SHS1) and gain take
+ * effect on the same frame. Without it gain, a separate I2C write about
+ * 1 ms after the exposure write, can land one frame apart from it.
+ */
 static int imx296_set_group_hold(struct tegracam_device *tc_dev, bool val)
 {
-	/* Not exposed; timing writes use REGHOLD internally. */
-	return 0;
+	struct imx296 *priv = tegracam_get_privdata(tc_dev);
+	int err = 0;
+
+	if (val == priv->group_hold)
+		return 0;
+	imx296_write(priv->s_data, IMX296_CTRL08, 1,
+		     val ? IMX296_CTRL08_REGHOLD : 0, &err);
+	/* A failed release still leaves the timing writes self-holding. */
+	priv->group_hold = val && !err;
+	return err;
 }
 
 static int imx296_set_gain(struct tegracam_device *tc_dev, s64 val)
@@ -395,8 +415,13 @@ static int imx296_set_mode(struct tegracam_device *tc_dev)
 	imx296_write(s_data, IMX296_GTTABLENUM, 1, 0xc5, &err);
 	imx296_write(s_data, IMX296_CTRL418C, 1, IMX296_CTRL418C_54MHZ, &err);
 
-	/* Gain applies to the next frame; normal black level; no pattern. */
-	imx296_write(s_data, IMX296_GAINDLY, 1, IMX296_GAINDLY_NONE, &err);
+	/*
+	 * Gain latched one frame later (GAINDLY 1-frame, the Raspberry Pi
+	 * driver's value; mainline uses NONE): it then lands on the same frame
+	 * as an SHS1/VMAX change written at the same time. Measured with
+	 * imx296_expgain: NONE lands one frame before the exposure change.
+	 */
+	imx296_write(s_data, IMX296_GAINDLY, 1, IMX296_GAINDLY_1FRAME, &err);
 	imx296_write(s_data, IMX296_BLKLEVEL, 2, 0x03c, &err);
 	imx296_write(s_data, IMX296_BLKLEVELAUTO, 1, IMX296_BLKLEVELAUTO_ON,
 		     &err);
@@ -424,6 +449,7 @@ static int imx296_set_mode(struct tegracam_device *tc_dev)
 
 	vmax = imx296_vmax_for_ufps((u64)ufps, IMX296_HMAX_DEFAULT,
 				    IMX296_HEIGHT);
+	priv->group_hold = false;	/* A stream never starts held. */
 	err = imx296_apply_timing(priv, vmax, exposure_us);
 	if (err)
 		return err;

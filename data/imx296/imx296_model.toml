@@ -32,12 +32,39 @@ hmax = 1100
 line_us = 14.8148
 vblank_min_lines = 30
 max_fps_full_frame = 60.3757  # VMAX 1118
-exposure_offset_us = 14.26    # added to (VMAX - SHS1) lines
+exposure_offset_us = 14.26    # added to (VMAX - SHS1) lines; not confirmed, see [black_level]
 
 [gain]
-status = "upstream"
+status = "verified"           # imx296_expgain, 2026-12-20, both cameras
 register_max = 480
-step_db = 0.1
+step_db = 0.1                 # 0.1 dB steps resolved: 0.10/0.20/0.30/0.50/1.0 dB near 0 and 24 dB
+max_error_db_0_to_30 = 0.10   # chained 3 dB steps, slope method (black cancels)
+range_verified_db = [0.0, 30.0]
+above_33_db = "open"          # means clip in this scene (1 line minimum); needs a dim, uniform target
+gaindly = 0x09                # driver value since 2026-12-20 (RPi value); mainline 0x08
+
+[exposure]
+status = "verified"           # imx296_expgain, 2026-12-20
+linear = true                 # 1..768 lines at 0/12/24 dB: residual sd 0.05-0.24 counts
+min_request_us = 29           # 1 line + 14.26 us; gives a proportional exposure
+fit_worst_rel_error = 0.03    # at a few lines
+
+[black_level]
+status = "observed"           # light on: intercept fit over gains, not dark frames
+counts = [59.80, 59.90]       # CAM0, CAM1 (BLKLEVEL 60, BLKLEVELAUTO on)
+extra_exposure_us = [6.0, 9.7]   # zero-line intercept excess; mainline uses 14.26 [open]
+noise_counts_at_48db = [40, 57]  # temporal sd near black: 1-8% of pixels clip at 0
+open = "dark frames per gain to separate black level from exposure offset; BLKLEVELAUTO A/B"
+
+[control_latency]
+status = "verified"           # imx296_expgain --latency, 2026-12-20, 57 fps, both cameras
+# n = frame whose callback writes; times = write start after frame n's timestamp (SOF)
+exposure_frame = "n+2 if written by ~16.37 ms, n+3 from ~16.43 ms"   # callbacks sit at that edge
+gain_frame_gaindly_08 = "n+1 (n+2 if written after ~16.56 ms)"
+gain_frame_gaindly_09 = "n+2 (n+3 if written after ~16.56 ms)"
+split_frames = 0              # no change ever applied mid-frame (top/bottom halves agree)
+together_with_group_hold = "same frame, 0 of 24 trials off by > 0.1%"
+together_without_hold = "a frame apart in ~half the trials (+93% / -50% frame)"
 
 [temperature]
 status = "upstream"

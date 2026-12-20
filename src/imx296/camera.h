@@ -156,7 +156,9 @@ class Imx296Camera {
   /// writes it to the sensor at stream start; while streaming it takes
   /// effect immediately.
   bool SetControl(const std::string& name, int64_t value, std::string* error);
-  /// Sets the fields of @p controls that have a value.
+  /// Sets the fields of @p controls that have a value. With more than one,
+  /// they are written inside the sensor's register hold (the driver's
+  /// group_hold control), so they all take effect on the same frame.
   bool SetControls(const Controls& controls, std::string* error);
   /// Current gain, exposure and frame rate as the driver reports them.
   Result<Controls> GetControls() const;

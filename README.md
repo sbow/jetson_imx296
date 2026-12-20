@@ -37,6 +37,7 @@ method; it is kept up to date with every change.
     build/imx296_stream --seconds 10 --save frames   # rate, jitter, drops, latency; saves PGMs
     build/imx296_pair --seconds 120 # drift and offset between the two cameras
     build/imx296_steer --lock --seconds 60   # phase-lock the two cameras (within ~one line, 14.8 us)
+    build/imx296_expgain --report expgain.toml   # exposure, gain, control latency (still, lit scene; ~10 min)
     ctest --test-dir build -L hw --output-on-failure # hardware smoke test, both cameras
 
 Read [`docs/install.md`](docs/install.md) before installing: it explains each
@@ -55,7 +56,8 @@ Every value is tagged verified, observed, upstream or open.
 | GPU path | measured: zero copy, 0.25 ms RAW10 kernel per frame | `imx296_stream --cuda` |
 | Latency under host load | first numbers: p99 16.4 ms idle, 19-22 ms loaded | `imx296_stream --load` |
 | Exposure-to-host latency (LED stimulus) | planned | |
-| Exposure and gain response, black level | planned | |
+| Exposure and gain response, control latency | measured: exposure linear (residual 0.24 counts), gain within 0.1 dB to 30 dB, new settings land 2-3 frames after the write, gain and exposure on the same frame | `imx296_expgain`, `ctest -L hw` |
+| Black level, exposure offset | first numbers (59.8-59.9 counts); exact values need dark frames | `imx296_expgain` |
 | Sensor noise (dark noise, photon transfer) | planned | |
 
 ## Driver API
@@ -94,7 +96,11 @@ cam->StopStreaming();   // cam->stats(): frames, dropped, missed, error_frames, 
   reads each frame in place via `allocator->DevicePointer(frame.data)`.
 - **Controls** by their v4l2-ctl names: `SetControl("exposure", 5000)`,
   `SetControls(...)`, `GetControls()`, `ListControls()`. Values set while not
-  streaming are written to the sensor at stream start.
+  streaming are written to the sensor at stream start. While streaming, a
+  change written from frame n's callback reaches frame n+2 or n+3 (see
+  "Exposure, gain and control timing"). `SetControls` with several fields
+  writes them inside the driver's group hold, so they land on the same
+  frame; separate `SetControl` calls can land a frame apart.
 - **Health**: `dropped` (sequence gaps), `missed` (frames VI skipped without
   a sequence gap, found from timestamp gaps), `error_frames` (flagged by VI,
   never delivered) and `stalls`.
@@ -115,7 +121,9 @@ jitter, drops, latency, `--save`, `--cuda`, `--rt`, `--load`, `--report`
 TOML), `imx296_pair` (each camera's period, offset and drift between the
 cameras, start offsets over `--restarts`, `--csv`, `--report`),
 `imx296_steer` (`--probe`: response to a one-frame VMAX change; `--lock`:
-phase-lock the two cameras). Tests:
+phase-lock the two cameras), `imx296_expgain` (exposure linearity, gain
+steps, black level and which frame a control change lands on; `--report`,
+`--csv`, `--latency-only`, `--verbose`). Tests:
 `imx296_pixel_test`, `imx296_discovery_test` and `imx296_pair_test` (no
 hardware), `imx296_hw_test` (`ctest -L hw`; skips when no camera is
 present).
@@ -133,10 +141,10 @@ present).
 | `setup/install.sh` | Installs the module and overlay, adds or removes the `imx296` boot entry |
 | `tools/imx296_i2c_probe.sh` | Userspace I2C probe of both ports (no driver) |
 | `tools/imx296_capture_debug.sh` | Capture with NVIDIA's RTCPU/VI trace on, saved with `dmesg` (root) |
-| `tools/imx296_info.cc`, `tools/imx296_stream.cc`, `tools/imx296_pair.cc`, `tools/imx296_steer.cc` | Camera and control listing; streaming measurements; two-camera timing; phase steering and lock |
+| `tools/imx296_info.cc`, `tools/imx296_stream.cc`, `tools/imx296_pair.cc`, `tools/imx296_steer.cc`, `tools/imx296_expgain.cc` | Camera and control listing; streaming measurements; two-camera timing; phase steering and lock; exposure, gain and control latency |
 | `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
 | `tests/` | Unit tests and the CUDA-free invariant check (`ctest -LE hw`); hardware smoke test (`ctest -L hw`) |
-| `data/imx296/` | Measured device model; `registers/` power-on register dumps |
+| `data/imx296/` | Measured device model; `registers/` power-on register dumps; `reports/` tool reports behind it |
 | `kernel/include/nvidia/conftest.h` | Stand-in for NVIDIA's generated header, needed to build a tegracam module (see learnings) |
 | `docs/` | `install.md` (current working method), `innomaker_review.md` (review of the vendor material) |
 
@@ -466,12 +474,12 @@ follows mainline [R1] on each point, so each was checked here:
   off (cost: no compensation of slow thermal drift). **[open]** Repeat the
   A/B on our mono sensors with the lens capped, as part of the dark-frame
   work, before changing the driver.
-- **[upstream 2026-12-20] GAINDLY.** Our driver uses mainline's 0x08 (gain
-  applies immediately, possibly mid-frame); the RPi production driver and
-  R23 use 0x09 (gain latched at the frame boundary, with exposure).
-  **[open]** Measure which frame a gain change lands on with each setting
-  (exposure and gain characterization) and adopt 0x09 if 0x08 splits a
-  frame.
+- **[upstream 2026-12-20] GAINDLY.** Our driver used mainline's 0x08 (gain
+  applies immediately); the RPi production driver and R23 use 0x09 (gain
+  latched one frame later, with exposure). **[verified 2026-12-20]** 0x08
+  never split a frame here, but it puts gain one frame ahead of exposure.
+  The driver now uses 0x09 plus group hold; see "Exposure, gain and control
+  timing" below.
 - **[verified 2026-12-20]** R23's "fuse ID" control is SENSOR_INFO
   (0x3148), which reads 0xca00 on both our sensors; it does not tell
   units apart. Our 0x314e-0x3154 values do (see "I2C" below).
@@ -491,6 +499,68 @@ follows mainline [R1] on each point, so each was checked here:
   exposure (+14.26 us), driven through an inverting level stage. The
   Inno-Maker module brings its trigger out differently (see "Vendor
   hardware"), so only the sensor side carries over.
+
+### Exposure, gain and control timing (`imx296_expgain`)
+Both cameras, 2026-12-20, still indoor scene under steady light, 57 fps
+(so that any mains flicker would average out instead of freezing in phase),
+48 frames per point, means over a 4x4-subsampled mask of pixels that do not
+saturate. Report and CSV: `imx296_expgain --report --csv`; values in the
+model's `[exposure]`, `[gain]`, `[black_level]` and `[control_latency]`.
+- **[verified 2026-12-20] Exposure is linear down to one line.** Signal
+  against the programmed number of lines (1 to 768) at 0, 12 and 24 dB fits
+  a straight line with residual sd 0.05-0.24 counts. The worst point is
+  within 1-3% of its signal, at a few lines. The minimum request (29 us = 1
+  line + 14.26 us) gives a real, proportional exposure.
+- **[observed 2026-12-20] Light flicker:** at 1 ms exposure the frame mean
+  varies by 0.01-0.25% (sd), at 57 or 60 fps alike: this room's light has no
+  flicker that matters. Not a test of mains-lit scenes.
+- **[observed 2026-12-20] Black level and exposure offset are not yet
+  separable.** Extrapolated to zero lines, the signal at each gain is
+  slightly above black; fitting that excess against the slope over three
+  gains gives black 59.8 / 59.9 counts and an extra exposure of 6 / 10 us
+  (CAM0 / CAM1), not the 14.26 us mainline uses [R1]. The two cameras
+  disagree, and a black level that moves with gain would look the same.
+  **[open]** Settle with capped-lens dark frames per gain.
+- **[verified 2026-12-20] Gain matches the setting in 0.1 dB steps.** The
+  slope between two exposures (black cancels) compared at the same line
+  pair: 3 dB steps chained from 0 stay within +-0.1 dB of the setting up to
+  30 dB on both cameras; 0.1 dB steps measure 0.10, 0.20, 0.30, 0.50, 1.0 dB
+  near 0 and near 24 dB (within 0.03 dB, a few CAM1 points up to 0.06 dB
+  low).
+- **[observed 2026-12-20] From ~33 dB the means clip.** With 1 line the
+  minimum exposure, CAM1's brighter scene saturates 18-26% of pixels at
+  48 dB, and on both cameras noise of 40-57 counts around the 60-count black
+  level drives 1-8% of pixels to 0. Points with more than 0.2% of the mask
+  clipped are marked invalid in the report (from 33 dB on CAM0, 36 dB on
+  CAM1); their chained values still look right on CAM0 (within 0.23 dB at
+  48 dB) but not on CAM1. **[open]** 33-48 dB with a dim, uniform target.
+- **[verified 2026-12-20] Which frame a change lands on.** Written from
+  frame n's callback (16.35-16.8 ms after frame n's timestamp, the end of
+  its readout), at 57 fps:
+  - exposure (VMAX/SHS1 under REGHOLD): frame n+2 when the write starts by
+    about 16.37 ms, n+3 from about 16.43 ms, mixed in between. Our callbacks
+    run right at that edge, so it is n+2 or n+3 about half and half. Code
+    that needs a fixed latency should write later in the frame (always n+3)
+    or tag frames by their measured level.
+  - gain alone: n+1 with GAINDLY 0x08 (gain applies immediately), n+2 with
+    0x09, one frame later when written after about 16.56 ms; never a split
+    frame (top and bottom halves always agree).
+  - No change was ever split across a frame: the IMX296 reads out a
+    global-shutter frame with the settings latched for it.
+- **[verified 2026-12-20] Gain and exposure written together could land on
+  different frames.** Gain +6 dB with exposure halved should leave the
+  level unchanged. With the old driver, gain (a separate I2C write about
+  1 ms after the exposure write, outside REGHOLD) and exposure were a frame
+  apart in about half of the trials, giving one frame at +93% or -50%,
+  with GAINDLY 0x08 and 0x09 alike. **Fix (driver and library):** the
+  driver implements tegracam's group hold (`group_hold` control; REGHOLD
+  held across all writes) and uses GAINDLY 0x09; `SetControls` wraps
+  several fields in the hold. Result: 0 of 24 trials off by more than 0.1%
+  on either camera. `ctest -L hw` now checks it. tegracam adds the
+  `GROUP_HOLD` control by itself: listing it in the driver's control list
+  fails the probe with -22 ("enabled in framework by default").
+- **[verified 2026-12-20]** `MIPIC_AREA3W`, `0x30af` and the black-line
+  question: see the R23/R25 review above.
 
 ### I2C, from userspace without a driver
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no

@@ -22,6 +22,7 @@ namespace {
 constexpr char kGain[] = "gain";
 constexpr char kExposure[] = "exposure";
 constexpr char kFrameRate[] = "frame_rate";
+constexpr char kGroupHold[] = "group_hold";
 constexpr char kPreferredStride[] = "preferred_stride";
 constexpr double kFrameRateFactor = 1e6;  // DT framerate_factor.
 constexpr uint32_t kStrideAlign = 64;     // VI write granularity (bytes).
@@ -225,13 +226,26 @@ bool Imx296Camera::SetControl(const std::string& name, int64_t value,
 }
 
 bool Imx296Camera::SetControls(const Controls& c, std::string* error) {
+  // Several controls: write them inside the sensor's register hold so they
+  // take effect on the same frame (drivers without group_hold: no hold).
+  const int n = int(c.frame_rate.has_value()) + int(c.exposure_us.has_value()) +
+                int(c.gain.has_value());
+  const bool hold = n > 1 && FindControl(kGroupHold).has_value();
+  if (hold && !SetControl(kGroupHold, 1, error)) return false;
+  bool ok = true;
   // Frame rate first: it bounds the longest exposure.
-  if (c.frame_rate &&
-      !SetControl(kFrameRate, std::llround(*c.frame_rate * kFrameRateFactor), error))
-    return false;
-  if (c.exposure_us && !SetControl(kExposure, *c.exposure_us, error)) return false;
-  if (c.gain && !SetControl(kGain, *c.gain, error)) return false;
-  return true;
+  if (ok && c.frame_rate)
+    ok = SetControl(kFrameRate, std::llround(*c.frame_rate * kFrameRateFactor), error);
+  if (ok && c.exposure_us) ok = SetControl(kExposure, *c.exposure_us, error);
+  if (ok && c.gain) ok = SetControl(kGain, *c.gain, error);
+  if (hold) {
+    std::string release_error;
+    if (!SetControl(kGroupHold, 0, &release_error) && ok) {
+      *error = release_error;
+      ok = false;
+    }
+  }
+  return ok;
 }
 
 Result<Controls> Imx296Camera::GetControls() const {
