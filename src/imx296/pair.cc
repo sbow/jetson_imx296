@@ -84,6 +84,31 @@ LineFit FitLine(const std::vector<double>& x, const std::vector<double>& y) {
   return f;
 }
 
+PhaseLockController::Action PhaseLockController::Update(
+    const MatchedPair& pair) {
+  Action a;
+  if (wait_ > 0) {
+    --wait_;
+    return a;
+  }
+  sum_ += double(pair.offset_ns);
+  if (++count_ < std::max(1, config_.average_pairs)) return a;
+  const double error = sum_ / count_ - config_.target_ns;
+  count_ = 0;
+  sum_ = 0;
+  const double lines = error / config_.line_ns;
+  if (std::fabs(lines) <= config_.deadband_lines) return a;
+  // Offset too large: camera 1 is late, delay camera 0 (offset shrinks).
+  a.cam = lines > 0 ? 0 : 1;
+  a.lines = static_cast<int>(
+      std::min<double>(std::llround(std::fabs(lines)), config_.max_lines));
+  if (a.lines == 0) a.lines = 1;
+  lines_added_[a.cam] += a.lines;
+  ++actions_;
+  wait_ = config_.holdoff_pairs;
+  return a;
+}
+
 double NominalFramePeriodNs(double fps) {
   const auto ufps = static_cast<imx296_u64>(std::llround(fps * 1e6));
   const imx296_u32 vmax =

@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <random>
 #include <string>
 #include <vector>
@@ -125,6 +126,67 @@ int main() {
                                       std::to_string(drift.residual_sd) + " ns)");
   const auto raw = im::FitLine(t, off);
   Check(raw.residual_sd > 1e6, "without unwrapping the fit is wrong (sanity)");
+
+  // Phase lock, simulated: the measured crystals (-30.4 and -28.2 ppm),
+  // camera 1 starting 5 ms early, timestamps rounded to 1 us with 0.5 us
+  // jitter, and the measured actuation: a VMAX change written in a camera's
+  // frame-n callback lengthens the period ending at its frame n + 3.
+  {
+    const double line = 1100 * 1e9 / 74.25e6;
+    im::PhaseLockController::Config cfg;
+    cfg.line_ns = line;
+    im::PhaseLockController ctl(cfg);
+    im::FramePairer lp(int64_t(T / 2));
+    std::mt19937 rng(7);
+    std::normal_distribution<double> jit(0, 500);
+    const double per[2] = {T * (1 - 30.4e-6), T * (1 - 28.2e-6)};
+    double clean[2] = {1e12, 1e12 - 5e6};     // next frame time without jitter
+    uint32_t seq[2] = {0, 0};
+    int pending[2] = {0, 0};                  // lines to write at next callback
+    std::map<uint32_t, int> extra[2];         // frame index -> extra lines
+    std::vector<im::MatchedPair> lpairs;
+    double worst_after_lock = 0;
+    size_t locked_pairs = 0, unmatched_after_lock = 0;
+    const double lock_by_ns = 1e12 + 2e9;     // allow 2 s to pull in
+    const int frames = 60 * 600;
+    while (seq[0] < uint32_t(frames) && seq[1] < uint32_t(frames)) {
+      const int c = clean[0] <= clean[1] ? 0 : 1;
+      const uint32_t n = seq[c]++;
+      const int64_t t = int64_t(std::llround((clean[c] + jit(rng)) / 1000)) * 1000;
+      if (pending[c] > 0) {                   // this frame's callback writes it
+        extra[c][n + 3] += pending[c];
+        pending[c] = 0;
+      }
+      const auto it = extra[c].find(n + 1);   // period ending at frame n + 1
+      clean[c] += per[c] + (it == extra[c].end() ? 0 : it->second * line);
+      const size_t before = lpairs.size();
+      const uint64_t unmatched_before = lp.unmatched(0) + lp.unmatched(1);
+      lp.Push(c, {n, t}, &lpairs);
+      if (t > lock_by_ns)
+        unmatched_after_lock += lp.unmatched(0) + lp.unmatched(1) - unmatched_before;
+      for (size_t i = before; i < lpairs.size(); ++i) {
+        const auto a = ctl.Update(lpairs[i]);
+        if (a.cam >= 0) pending[a.cam] += a.lines;
+        if (lpairs[i].a.t_ns > lock_by_ns) {
+          worst_after_lock = std::max(worst_after_lock,
+                                      std::fabs(double(lpairs[i].offset_ns)));
+          ++locked_pairs;
+        }
+      }
+    }
+    Check(locked_pairs > size_t(frames) - 200,
+          "phase lock: pairs after pull-in (" + std::to_string(locked_pairs) + ")");
+    Check(worst_after_lock < 1.0 * line + 3000,
+          "phase lock: |offset| stays within one line + jitter (" +
+              std::to_string(worst_after_lock / 1e3) + " us)");
+    Check(unmatched_after_lock == 0, "phase lock: no unmatched frames once locked");
+    // 2.2 ppm over 600 s = 1.32 ms = ~89 lines, about one per action.
+    Check(ctl.actions() > 40 && ctl.actions() < 200,
+          "phase lock: " + std::to_string(ctl.actions()) +
+              " corrections in 10 min (lines added CAM0 " +
+              std::to_string(ctl.lines_added(0)) + ", CAM1 " +
+              std::to_string(ctl.lines_added(1)) + ")");
+  }
 
   std::printf("%s\n", failures ? "FAILED" : "PASSED");
   return failures ? 1 : 0;

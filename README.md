@@ -36,6 +36,7 @@ method; it is kept up to date with every change.
     build/imx296_info               # cameras, ports, nodes, format, controls
     build/imx296_stream --seconds 10 --save frames   # rate, jitter, drops, latency; saves PGMs
     build/imx296_pair --seconds 120 # drift and offset between the two cameras
+    build/imx296_steer --lock --seconds 60   # phase-lock the two cameras (within ~one line, 14.8 us)
     ctest --test-dir build -L hw --output-on-failure # hardware smoke test, both cameras
 
 Read [`docs/install.md`](docs/install.md) before installing: it explains each
@@ -50,6 +51,7 @@ Every value is tagged verified, observed, upstream or open.
 |---|---|---|
 | Frame timing, drops, timestamp meaning | measured: 60.001 fps, 0.36 us jitter, no drops; timestamp = start of frame | `imx296_stream`, `ctest -L hw` |
 | Two-camera offset and drift | measured: 2.27 ppm drift, slips a frame every ~122 min | `imx296_pair` |
+| Two-camera phase lock (no trigger wiring) | works: held within -6..+10 us for 300 s | `imx296_steer --lock` |
 | GPU path | measured: zero copy, 0.25 ms RAW10 kernel per frame | `imx296_stream --cuda` |
 | Latency under host load | first numbers: p99 16.4 ms idle, 19-22 ms loaded | `imx296_stream --load` |
 | Exposure-to-host latency (LED stimulus) | planned | |
@@ -103,11 +105,17 @@ arithmetic; `tests/imx296_timing_test.cc` checks it.
 - **Two cameras** (`pair.h`): `FramePairer` matches the two cameras'
   frames by timestamp online (use `Frame::counter_ns`); `UnwrapOffsets`
   and `FitLine` turn the offsets into a drift measurement.
+  `PhaseLockController` decides which camera to slow by how many lines to
+  hold the offset at a target; the caller writes `frame_rate` for VMAX
+  1125 + L in that camera's next frame callback and restores 60 fps in the
+  callback after (see `tools/imx296_steer.cc`).
 
 Tools: `imx296_info` (cameras and controls), `imx296_stream` (rate, period
 jitter, drops, latency, `--save`, `--cuda`, `--rt`, `--load`, `--report`
 TOML), `imx296_pair` (each camera's period, offset and drift between the
-cameras, start offsets over `--restarts`, `--csv`, `--report`). Tests:
+cameras, start offsets over `--restarts`, `--csv`, `--report`),
+`imx296_steer` (`--probe`: response to a one-frame VMAX change; `--lock`:
+phase-lock the two cameras). Tests:
 `imx296_pixel_test`, `imx296_discovery_test` and `imx296_pair_test` (no
 hardware), `imx296_hw_test` (`ctest -L hw`; skips when no camera is
 present).
@@ -125,7 +133,7 @@ present).
 | `setup/install.sh` | Installs the module and overlay, adds or removes the `imx296` boot entry |
 | `tools/imx296_i2c_probe.sh` | Userspace I2C probe of both ports (no driver) |
 | `tools/imx296_capture_debug.sh` | Capture with NVIDIA's RTCPU/VI trace on, saved with `dmesg` (root) |
-| `tools/imx296_info.cc`, `tools/imx296_stream.cc`, `tools/imx296_pair.cc` | Camera and control listing; streaming measurements; two-camera timing |
+| `tools/imx296_info.cc`, `tools/imx296_stream.cc`, `tools/imx296_pair.cc`, `tools/imx296_steer.cc` | Camera and control listing; streaming measurements; two-camera timing; phase steering and lock |
 | `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
 | `tests/` | Unit tests and the CUDA-free invariant check (`ctest -LE hw`); hardware smoke test (`ctest -L hw`) |
 | `data/imx296/` | Measured device model; `registers/` power-on register dumps |
@@ -405,11 +413,35 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   set by the start sequence, not random. A coordinated software start
   therefore lands within about +-0.5 ms of a predictable offset, which the
   2.27 ppm drift then moves by 0.14 ms per minute.
-- **[open]** Locking the cameras without trigger wiring. Changing VMAX by
-  one line shifts a frame by 14.8 us, so occasional one-line adjustments on
-  one camera (about one every 6.5 s for 2.27 ppm) could steer its phase to
-  the other's. Untested: whether a VMAX change mid-stream applies cleanly on
-  the next frame. The XTR trigger input is the hardware alternative.
+- **[verified 2026-12-20] A VMAX change mid-stream lengthens exactly one
+  frame, cleanly and deterministically.** `imx296_steer --probe` sets the
+  `frame_rate` control to the value for VMAX 1125 + L from a frame callback
+  and restores 1125 in the next callback. Over 15 pulses each of L = 1 and
+  L = 10 on CAM1: the period of the **3rd frame after the writing callback**
+  grew by +15 us and +148 us (theory 14.815 and 148.148 us; timestamps have
+  1 us resolution) every time, the next period was nominal again, the image
+  brightness was unchanged (exposure is kept by the driver), and there were
+  no VI errors, drops or missed frames.
+- **[verified 2026-12-20] The two cameras can be phase-locked without
+  trigger wiring.** `imx296_steer --lock --seconds 300`: from a start offset
+  of -5.33 ms, one 360-line correction on CAM1 locked them within 0.30 s.
+  For the next 300 s the offset (CAM1 - CAM0) stayed within -6..+10 us
+  (mean +2.1 us, sd 4.3 us), with 48 single-line corrections on CAM0 (one
+  every 6.2 s; implied drift 2.37 ppm), 18000 frames per camera, no drops,
+  missed frames or VI errors. Each correction stretches one frame by
+  14.8 us (0.09%).
+  - Frames can only be lengthened: the driver's `frame_rate` control tops
+    out at 60 fps (VMAX 1125). So the controller delays whichever camera is
+    ahead.
+  - The resolution is one line (14.8 us), so the locked offset is a
+    sawtooth of about one line.
+  - A first controller deciding on single samples with a half-line deadband
+    made 702 corrections in a 10-minute simulation instead of ~90: a whole
+    line correction from just over +7.4 us lands just inside -7.4 us, and
+    1 us timestamp noise tips it back. It now decides on the mean of 15
+    pairs with a 0.6-line deadband (`PhaseLockController`, simulated in
+    `imx296_pair_test`).
+  - The XTR trigger input remains the hardware route to sub-line sync.
 
 ### I2C, from userspace without a driver
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no

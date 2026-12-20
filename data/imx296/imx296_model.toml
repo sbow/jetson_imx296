@@ -78,3 +78,14 @@ slip_full_frame_min = 122.5   # phase walks a whole frame in this time
 pair_scatter_us = 0.46        # about the drift line; per-camera scatter (1.3-1.5 us) is mostly common-mode
 restart_start_offset_ms = { median = -5.09, sd = 0.47, min = -5.35, max = -3.82 }  # CAM1 - CAM0, back-to-back starts
 locked_by_equal_settings = false   # separate crystals; only a trigger (XTR) or phase steering can lock them
+
+[phase_steering]
+status = "verified"           # imx296_steer --probe / --lock, 2026-12-20
+vmax_change_latency_frames = 3      # period of the 3rd frame after the writing callback changes
+vmax_change_frames_affected = 1     # restored in the next callback: exactly one frame lengthened
+line_us = 14.815              # step per line of VMAX
+lengthen_only = true          # frame_rate control max is 60 fps (VMAX 1125)
+lock_time_s = 0.30            # from -5.33 ms, one 360-line correction
+locked_error_us = { mean = 2.1, sd = 4.3, min = -6.0, max = 10.0 }   # 300 s
+corrections_per_minute = 9.6  # single lines, at 2.37 ppm drift
+controller = { average_pairs = 15, deadband_lines = 0.6, holdoff_pairs = 6 }

@@ -82,6 +82,52 @@ struct LineFit {
 };
 LineFit FitLine(const std::vector<double>& x, const std::vector<double>& y);
 
+/// Decides when to lengthen one frame of one camera so that the paired
+/// offset (camera 1 - camera 0) stays at a target: phase steering without
+/// trigger wiring. Frames can only be lengthened (the driver's frame rate
+/// tops out at 60 fps, VMAX 1125), so it delays whichever camera is ahead:
+/// offset too large -> lengthen camera 0; too small -> lengthen camera 1.
+/// A change of L lines shifts that camera's later frames by L line times.
+///
+/// The effect shows in the timestamps some frames after the write
+/// (measured: the 3rd frame after the callback that wrote it), so after
+/// each action the controller waits @c holdoff_pairs pairs before deciding
+/// again. It decides on the mean of @c average_pairs offsets: a correction
+/// is a whole line, so with single noisy samples and a deadband of half a
+/// line it would land next to the opposite edge and bounce back. Pure arithmetic; the caller writes the VMAX change and restores it
+/// in the next frame callback. Not thread-safe.
+class PhaseLockController {
+ public:
+  struct Config {
+    double line_ns = 14814.8148;  ///< HMAX 1100 / 74.25 MHz.
+    double target_ns = 0;         ///< Wanted offset, camera 1 - camera 0.
+    double deadband_lines = 0.6;  ///< Act when |mean error| exceeds this.
+    int average_pairs = 15;       ///< Offsets averaged per decision.
+    int max_lines = 1000;         ///< Largest single correction.
+    int holdoff_pairs = 6;        ///< Pairs to wait after an action.
+  };
+  struct Action {
+    int cam = -1;   ///< Camera to lengthen; -1 = none.
+    int lines = 0;  ///< Lines to add to one of its frames.
+  };
+
+  explicit PhaseLockController(const Config& config) : config_(config) {}
+
+  /// Feeds one pair; returns what to do now.
+  Action Update(const MatchedPair& pair);
+
+  uint64_t actions() const { return actions_; }
+  int64_t lines_added(int cam) const { return lines_added_[cam & 1]; }
+
+ private:
+  Config config_;
+  int wait_ = 0;
+  int count_ = 0;
+  double sum_ = 0;
+  uint64_t actions_ = 0;
+  int64_t lines_added_[2] = {0, 0};
+};
+
 /// Frame period the sensor delivers for a frame-rate setting, in ns: the
 /// driver rounds to whole lines (VMAX), so it can differ from 1e9 / fps.
 double NominalFramePeriodNs(double fps);
