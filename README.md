@@ -5,11 +5,12 @@ shutter monochrome cameras (Inno-Maker CAM-IMX296Mono-GS) on an NVIDIA Jetson
 Orin Nano Super developer kit. JetPack ships no IMX296 driver, and documented,
 working setups for this board are hard to find.
 
-**Status (2026-12-20): bring-up.** Both sensors answer on I2C from userspace,
-each on its own mux channel. The kernel driver (`kernel/nv_imx296.c`), the
-dual-camera overlay and the install script are written and build cleanly, but
-have **not yet been booted on hardware**. See [`docs/install.md`](docs/install.md)
-for the current working method; it is kept up to date with every change.
+**Status (2026-12-20): both cameras capture.** The kernel driver
+(`kernel/nv_imx296.c`), the dual-camera overlay and the install script work on
+hardware: each camera streams 1456x1088 RAW10 at 60.00 fps, alone or both at
+once, with no dropped frames. The userspace library and the characterization
+are next. See [`docs/install.md`](docs/install.md) for the current working
+method; it is kept up to date with every change.
 
 ## Contents
 - [Quick start](#quick-start)
@@ -31,8 +32,7 @@ for the current working method; it is kept up to date with every change.
     sudo setup/install.sh           # install them and add an "imx296" boot entry ("primary" untouched)
 
 Read [`docs/install.md`](docs/install.md) before installing: it explains each
-step, how to pick the boot entry, and how to roll back. Untested on hardware
-so far.
+step, how to pick the boot entry, how to capture, and how to roll back.
 
 ## Characterization
 
@@ -61,6 +61,7 @@ checks it.
 | `dt/` | Device-tree overlay source for both cameras, `build.sh` |
 | `setup/install.sh` | Installs the module and overlay, adds or removes the `imx296` boot entry |
 | `tools/imx296_i2c_probe.sh` | Userspace I2C probe of both ports (no driver) |
+| `tools/imx296_capture_debug.sh` | Capture with NVIDIA's RTCPU/VI trace on, saved with `dmesg` (root) |
 | `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
 | `tests/` | Unit tests and the CUDA-free invariant check; run with `ctest` |
 | `data/imx296/` | Measured device model; `registers/` power-on register dumps |
@@ -194,7 +195,8 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
 - **[upstream 2026-12-20]** The Raspberry Pi overlay for this module [R2]
   uses `clock-noncontinuous` and one data lane, so ours sets
   `discontinuous_clk = "yes"`, `num_lanes = "1"`, and `bus-width = <1>` on the
-  NVCSI and VI endpoints. `pix_clk_hz` = 1188 Mbps / 10 bits = 118.8 MHz, and
+  NVCSI and VI endpoints. (The unfinished port [R24] uses "no"; "yes" works
+  here, see the bring-up section.) `pix_clk_hz` = 1188 Mbps / 10 bits = 118.8 MHz, and
   `line_length` = HMAX 1100 x 118.8 MHz / 74.25 MHz = 1760.
 - **[observed 2026-12-20]** NVIDIA's dual IMX219 overlay sets
   `lane_polarity = "6"` on CAM0 only. That is a property of the carrier's
@@ -202,7 +204,8 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
 - **[verified 2026-12-20]** Our overlay applies cleanly with `fdtoverlay` to
   both `/boot/dtb/kernel_tegra234-p3768-0000+p3767-0005-nv-super.dtb` and the
   live tree, and the merged result differs from NVIDIA's dual IMX219 overlay
-  only in the sensor nodes, lane count and lens node. Not yet booted.
+  only in the sensor nodes, lane count and lens node. It boots (see the
+  bring-up section below).
 
 - **[verified 2026-12-20] `tegra-camera.ko` is NVIDIA's whole camera capture
   stack, not just a helper library.** It holds the VI capture driver (which
@@ -223,6 +226,52 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   in `vi/vi5_fops.c` [R19]); EOF is traced too. The VI device has an
   "Override capture timeout ms" control, relevant for trigger mode, where
   frames only arrive on a trigger.
+
+### Bring-up on hardware (driver + overlay)
+- **[verified 2026-12-20] Both sensors probe and capture.** `dmesg` shows
+  `found IMX296LL (SENSOR_INFO 0xca00, ~41 C)` for `10-001a` (CAM0, mux
+  channel 0) and `9-001a` (CAM1, channel 1). 1456x1088 RAW10 streams at
+  60.00 fps from each camera, and from both at once, with no sequence gaps.
+  Over 600 frames the period was 16.6661 ms with 0.35 us standard deviation
+  (VI hardware timestamps): the module's crystal runs about 36 ppm fast
+  against the Jetson clock. CAM0's `lane_polarity = "6"` and
+  `discontinuous_clk = "yes"` work as declared.
+- **[verified 2026-12-20] The IMX296 sends 2 lines of embedded data, and the
+  overlay must declare them** (`embedded_metadata_height = "2"`). With "0",
+  frames arrive at the full rate but every one is discarded with
+  `corr_err: ... err_data 16384`: bit 14,
+  `CAPTURE_VI_ENGINE_STATUS_EMBED_INFRINGE`, "embedded data received when not
+  expected" (`camrtc-capture.h`). `v4l2-ctl` then writes nothing, which looks
+  like a dead link. Mainline says the same ("two lines of embedded data (DT
+  0x12)") [R1], and the community Jetson ports [R23] and [R24] both use 2.
+- **[verified 2026-12-20] tegracam starts gain, exposure and frame rate at
+  their minimum, not the device-tree default.** It creates the controls with
+  value 0 and then calls `v4l2_ctrl_modify_range()`, which clamps the value
+  into range without resetting it (`tegracam_init_ctrl_ranges_by_mode` in
+  [R19]). Here that meant exposure 29 us at 1 fps. `nv_imx296` now sets
+  each control to its default at probe; the sensor is off then, so tegracam
+  only stores the value.
+- **[verified 2026-12-20] VI drops the end of unaligned rows silently.** With
+  the default stride of 2912 bytes (1456 x 2, not a multiple of 64) the last
+  16 pixels (32 bytes) of every odd row are 0, and the frame is not flagged.
+  Setting the VI control `preferred_stride=2944` (64-byte aligned) gives
+  complete frames. Capture code must set it.
+- **[verified 2026-12-20] Pixel layout in the `RG10` buffer:** a 16-bit
+  little-endian word with the 10-bit value in the top bits and the low 6 bits
+  repeating its top 6 bits, `word = (v << 6) | (v >> 4)` (checked on every
+  pixel of a frame from each camera). Recover the value with `word >> 6`. The
+  dark level reads about 60, matching BLKLEVEL 0x3c.
+- **[observed 2026-12-20] `/dev/videoN` numbers are not stable.** On one boot
+  the IMX296 nodes were video0/video1 and the D455 video2-7; on the next,
+  CAM0 was video2 and CAM1 video5. Find the nodes by name
+  (`vi-output, nv_imx296 10-001a`). Programs that open the RealSense by a
+  fixed number break while the `imx296` entry is booted.
+- **[observed 2026-12-20]** Both sensors read about 41 C at probe after a
+  warm reboot, against 26-33 C in the earlier cold, driverless probes.
+- **[verified 2026-12-20]** `tools/imx296_capture_debug.sh` (root) turns on
+  the RTCPU/VI trace, runs a short capture and saves the trace and `dmesg`.
+  The trace shows the NVCSI setup the firmware chose: PORT B, 1 lane, D-PHY,
+  1188 Mbps, settle times autoconfigured.
 
 ### I2C, from userspace without a driver
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no
@@ -291,7 +340,9 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   temperature) and in undocumented registers **0x314e-0x3154**:
   `90 c8 9c c8 4a 01 18` (CAM0) and `04 c9 9c 88 cc c4 07` (CAM1). That looks
   like a per-chip ID, which would let software tell the modules apart without
-  writing the EEPROM. **[open]** Check that it is stable across a power cycle.
+  writing the EEPROM. **[verified 2026-12-20]** Re-read after two reboots
+  (with the driver loaded and streaming), both values were unchanged, so it
+  is a stable per-unit ID.
 - **[observed 2026-12-20]** Power-on defaults are set up for a 74.25 MHz INCK:
   INCKSEL 0x3089-0x308c = `80 0f 80 0c` and CTRL418C = 0xe8 (232), mainline's
   74.25 MHz values [R1]. They say nothing about the crystal fitted, so the
@@ -320,8 +371,10 @@ modules), two CAM-IMX296Mono-GS on CAM0 and CAM1, no trigger wiring.
   fixed-clock to `0x337f980` = 54,000,000 Hz. Their current README uses the
   stock Raspberry Pi `dtoverlay=imx296`, which also sets 54 MHz [R2]. The
   vendor manual [R5] never states it. Mainline INCKSEL for 54 MHz:
-  `{0xb0, 0x0f, 0xb0, 0x0c}`, CTRL418C 168 [R1]. **[open]** Confirm it from
-  the crystal marking, or from the frame rate once capture works.
+  `{0xb0, 0x0f, 0xb0, 0x0c}`, CTRL418C 168 [R1]. **[verified 2026-12-20]**
+  With those values the measured frame period is 16.6661 ms against
+  16.6667 ms expected (VMAX 1125 x HMAX 1100 / 74.25 MHz); a different
+  crystal would be off by tens of percent.
 - **[upstream 2026-12-20]** The same vendor overlay uses 1 data lane at a link
   frequency of 1,188,000,000 Hz (`0x46cf7100`) [R4], matching mainline's
   nominal 1188 Mb/s [R1].
@@ -514,6 +567,11 @@ primary source or our own measurement agrees.
 - **[R23]** peclatj, `jetson-orin-nano-devkit-imx296-rpi-global-shutter`
   (tegracam IMX296 driver and overlays, colour IMX296LQ, JetPack 6):
   <https://github.com/peclatj/jetson-orin-nano-devkit-imx296-rpi-global-shutter>
+- **[R24]** clydemcqueen, `imx296` (backport of the mainline driver plus
+  Orin Nano overlays, Raspberry Pi GS camera, JetPack 6.1; its README says
+  it is in development and does not yet load). Consulted for overlay values
+  only; no code taken:
+  <https://github.com/clydemcqueen/imx296>
 
 ### This project's lineage
 - **[R14]** `realsense`: the author's earlier driver and characterization work

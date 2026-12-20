@@ -541,6 +541,34 @@ static const struct v4l2_subdev_internal_ops imx296_subdev_internal_ops = {
 	.open = imx296_open,
 };
 
+/*
+ * tegracam creates its controls with value 0 and then calls
+ * v4l2_ctrl_modify_range(), which clamps the current value into range but
+ * does not reset it to the default. Gain, exposure and frame rate therefore
+ * start at their DT minimum (e.g. 29 us at 1 fps). Start from the DT
+ * defaults instead. The sensor is off here, so tegracam only stores them.
+ */
+static void imx296_ctrl_defaults(struct camera_common_data *s_data)
+{
+	static const u32 ids[] = {
+		TEGRA_CAMERA_CID_GAIN,
+		TEGRA_CAMERA_CID_EXPOSURE,
+		TEGRA_CAMERA_CID_FRAME_RATE,
+	};
+	struct v4l2_ctrl *ctrl;
+	int i;
+
+	if (!s_data->tegracam_ctrl_hdl)
+		return;
+	for (i = 0; i < ARRAY_SIZE(ids); i++) {
+		ctrl = v4l2_ctrl_find(&s_data->tegracam_ctrl_hdl->ctrl_handler,
+				      ids[i]);
+		if (ctrl && v4l2_ctrl_s_ctrl_int64(ctrl, ctrl->default_value))
+			dev_warn(s_data->dev, "cannot set %s to default\n",
+				 ctrl->name);
+	}
+}
+
 static int imx296_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
@@ -592,6 +620,8 @@ static int imx296_probe(struct i2c_client *client)
 		dev_err(dev, "tegra camera subdev registration failed\n");
 		return err;
 	}
+
+	imx296_ctrl_defaults(priv->s_data);
 
 	return 0;
 }

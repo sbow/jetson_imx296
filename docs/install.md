@@ -12,13 +12,13 @@ L4T R39.2.2, kernel 6.8.12-1029-tegra.
 | Step | State |
 |---|---|
 | Sensors reachable over I2C without a driver | works on both ports, isolated by the mux (verified 2026-12-20) |
-| Kernel module `nv_imx296.ko` | builds against the installed headers; not yet loaded on hardware |
-| Device-tree overlay | builds, and applies cleanly to this board's device tree offline (`fdtoverlay`); not yet booted |
-| Install script, boot entry | tested on a copy of `extlinux.conf`; not yet run on `/boot` |
-| Capture with `v4l2-ctl` | not yet |
+| Kernel module `nv_imx296.ko` | loads and probes both sensors (verified 2026-12-20) |
+| Device-tree overlay | boots from the `imx296` entry; `primary` still boots stock (verified 2026-12-20) |
+| Install script, boot entry | run on `/boot`, reinstalled once over itself (verified 2026-12-20) |
+| Capture with `v4l2-ctl` | 1456x1088 RAW10 at 60.00 fps on each camera, and on both at once, no drops (verified 2026-12-20) |
 
-Steps 2 to 4 are written but **not yet tested on hardware**. Expect changes
-after the first boot.
+Not done yet: DKMS packaging, and the `--remove` path has only been tested on
+a copy of `extlinux.conf`.
 
 ## 1. Check the hardware (no driver, no reboot)
 
@@ -130,20 +130,56 @@ Until then, rerun steps 2 and 3 after a JetPack or kernel update.
 
 **Prerequisite:** `sudo apt install v4l-utils` (for `v4l2-ctl`).
 
-Expected results, to be confirmed on the first boot:
-
     sudo dmesg | grep -i imx296
 
-should show one `found IMX296LL (SENSOR_INFO 0xca00, ...)` line per camera.
+shows one line per camera:
+
+    nv_imx296 10-001a: found IMX296LL (SENSOR_INFO 0xca00, 41.7 C)
+    nv_imx296 9-001a: found IMX296LL (SENSOR_INFO 0xca00, 41.1 C)
+
+`10-001a` is CAM0 (I2C mux channel 0) and `9-001a` is CAM1 (channel 1).
+Lines saying "Fixed dependency cycle(s)" are normal for camera graphs, and
+"module verification failed ... tainting kernel" is expected for an unsigned
+out-of-tree module.
 
     v4l2-ctl --list-devices
 
-should list two `vi-output, imx296 ...` entries. Their `/dev/videoN` numbers
-come after any USB cameras, so find them by name rather than by number.
+lists two `vi-output, nv_imx296 ...` devices. **Their `/dev/videoN` numbers
+change between boots** (USB cameras such as a RealSense can take numbers
+before or after them), so find them by name:
 
-    v4l2-ctl -d /dev/videoN --list-formats-ext
-    v4l2-ctl -d /dev/videoN --set-fmt-video=width=1456,height=1088,pixelformat=RG10 \
-        --set-ctrl bypass_mode=0 --stream-mmap --stream-count=120
+    for v in /sys/class/video4linux/video*; do echo "$v: $(cat $v/name)"; done
+    # vi-output, nv_imx296 10-001a  -> CAM0
+    # vi-output, nv_imx296 9-001a   -> CAM1
 
-The last command should report about 60 fps. Each pixel arrives as RAW10 in a
-16-bit container; the exact bit alignment is still to be measured.
+Capture 120 frames from one camera (replace N):
+
+    v4l2-ctl -d /dev/videoN --set-ctrl preferred_stride=2944 \
+        --set-fmt-video=width=1456,height=1088,pixelformat=RG10 \
+        --stream-mmap --stream-count=120 --stream-to=frames.raw
+
+It reports 60.00 fps. Notes on the data:
+
+- **Set `preferred_stride=2944`.** With the default stride (2912 bytes, not a
+  multiple of 64) VI silently leaves the last 16 pixels of every odd row as
+  0, with no error flag. With 2944 the frame is complete; each row is 1472
+  pixels in memory, of which the first 1456 are image.
+- **Pixel format.** The device says `RG10` (Bayer) because NVIDIA's framework
+  has no mono format; the data is mono. Each pixel is a 16-bit little-endian
+  word holding the 10-bit value in the top bits, with the low 6 bits a copy
+  of its top 6 bits: `word = (v << 6) | (v >> 4)`. Recover it with
+  `v = word >> 6`. The black level is about 60.
+- **Defaults** are gain 0, exposure 10000 us and 60 fps. Change them with
+  `--set-ctrl gain=...,exposure=...,frame_rate=...` (gain in 0.1 dB,
+  exposure in us, frame rate in fps x 10^6).
+
+If frames time out or come back flagged as errors, run
+
+    sudo tools/imx296_capture_debug.sh /dev/videoN debug.txt
+
+It enables NVIDIA's capture firmware trace, tries a short capture, and saves
+the trace and kernel log. A line like `corr_err: discarding frame ...,
+err_data N` gives the reason as a bit mask; the bits are the
+`CAPTURE_VI_ENGINE_STATUS_*` values in
+`/usr/src/nvidia/nvidia-public/include/soc/tegra/camrtc-capture.h`.
+
