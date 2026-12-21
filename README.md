@@ -29,7 +29,8 @@ method; it is kept up to date with every change.
     ./init.sh                       # build userspace libraries and tools, run unit tests (-DGS_WITH_CUDA=OFF to skip CUDA)
     tools/imx296_i2c_probe.sh       # no driver needed: sensor identity, temperature, EEPROM on each port
 
-    make -C kernel && dt/build.sh   # build the kernel module and the overlay
+    sudo apt install dkms           # builds the module, and rebuilds it at boot after kernel/JetPack updates
+    dt/build.sh                     # build the overlay
     sudo setup/install.sh --default # install them, add an "imx296" boot entry and make it the default ("primary" untouched, still in the menu)
 
     # after booting the imx296 entry:
@@ -145,11 +146,13 @@ present).
 |---|---|
 | `kernel/nv_imx296.c`, `imx296_mode_tbls.h`, `Makefile` | tegracam sensor driver `nv_imx296.ko` (GPL-2.0) |
 | `kernel/imx296_timing.h` | Integer timing math shared by the kernel driver and userspace |
+| `kernel/dkms.conf`, `dkms-prebuild.sh` | DKMS package; the pre-build check skips kernels that no longer match `conftest.h` |
 | `src/core/` | `gs_core`: `BufferAllocator`, `ClockEstimator`, `ThreadSchedule`, Allan deviation (copied, see Provenance) |
 | `src/imx296/` | `libimx296`: discovery, capture and controls (`camera.h`), pixel layout and conversions (`pixel.h`), two-camera pairing (`pair.h`) |
 | `src/cuda/` | `gs_cuda` (optional): CUDA pinned allocator, GPU frame statistics (8-bit and IMX296 RAW10) |
 | `dt/` | Device-tree overlay source for both cameras, `build.sh` |
-| `setup/install.sh` | Installs the module and overlay, adds or removes the `imx296` boot entry |
+| `setup/install.sh` | Installs the module (DKMS) and overlay, adds or removes the `imx296` boot entry |
+| `setup/nv_imx296-dkms-sync`, `nv_imx296-dkms.service` | Rebuilds and loads the module at boot after kernel or JetPack updates |
 | `tools/imx296_i2c_probe.sh` | Userspace I2C probe of both ports (no driver) |
 | `tools/imx296_capture_debug.sh` | Capture with NVIDIA's RTCPU/VI trace on, saved with `dmesg` (root) |
 | `tools/imx296_info.cc`, `tools/imx296_stream.cc`, `tools/imx296_pair.cc`, `tools/imx296_steer.cc`, `tools/imx296_expgain.cc`, `tools/imx296_dark.cc` | Camera and control listing; streaming measurements; two-camera timing; phase steering and lock; exposure, gain and control latency; dark frames |

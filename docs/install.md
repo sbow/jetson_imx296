@@ -18,7 +18,7 @@ L4T R39.2.2, kernel 6.8.12-1029-tegra.
 | Capture with `v4l2-ctl` | 1456x1088 RAW10 at 60.00 fps on each camera, and on both at once, no drops (verified 2026-12-20) |
 | `libimx296`, `imx296_stream`, `ctest -L hw` | pass on both cameras (verified 2026-12-20) |
 
-Not done yet: DKMS packaging.
+| DKMS packaging, rebuild at boot after updates | installs, builds and loads; rebuilds and loads at boot when the module is missing or NVIDIA's camera module changed (verified 2026-12-20) |
 
 ## 1. Check the hardware (no driver, no reboot)
 
@@ -54,9 +54,11 @@ so the script cannot switch the mux. Use the driver's log (step 4) instead.
 **Prerequisites:** the kernel headers and NVIDIA's OOT module headers. JetPack
 installs both (`nvidia-l4t-kernel-headers`, `nvidia-l4t-kernel-oot-headers`):
 `/lib/modules/$(uname -r)/build` and `/usr/src/nvidia/nvidia-public` must exist.
-Also `make`, `gcc`, `cpp`, `dtc` and `fdtoverlay` (`device-tree-compiler`).
+Also `make`, `gcc`, `cpp`, `dtc` and `fdtoverlay` (`device-tree-compiler`),
+and `dkms` (`sudo apt install dkms`), which step 3 uses to build and install
+the module.
 
-    make -C kernel
+    make -C kernel      # optional with DKMS: a compile check, as your user
     dt/build.sh
 
 **What it does:**
@@ -96,12 +98,21 @@ With `--default` the board boots the cameras with no input at the boot menu;
 `imx296` entry has to be picked in the menu at every boot.
 
 **What it does:**
-1. Checks the module matches the running kernel and that the overlay applies
-   to the base device tree (`fdtoverlay`), before touching `/boot`.
-2. Copies the module to `/lib/modules/$(uname -r)/updates/drivers/media/i2c/`
-   (next to NVIDIA's camera modules) and runs `depmod`. The module loads
-   automatically only when the device tree has an IMX296 node, so it does
-   nothing under the stock boot.
+1. Checks that the running kernel matches what the build assumes
+   (`kernel/dkms-prebuild.sh`, see "Kernel and JetPack updates" below) and
+   that the overlay applies to the base device tree (`fdtoverlay`), before
+   touching `/boot`.
+2. Installs the module with DKMS: copies `kernel/` to
+   `/usr/src/nv_imx296-1.0/`, runs `dkms add` and `dkms install` (about 5 s),
+   which puts the module in `/lib/modules/$(uname -r)/updates/dkms/` and runs
+   `depmod`. Installs `/usr/local/sbin/nv_imx296-dkms-sync` and enables
+   `nv_imx296-dkms.service`, which rebuilds the module at boot after updates.
+   The module loads automatically only when the device tree has an IMX296
+   node, so it does nothing under the stock boot. If the build fails,
+   `/boot` is not touched.
+   (`--no-dkms` instead copies `kernel/nv_imx296.ko`, built with
+   `make -C kernel`, to `/lib/modules/$(uname -r)/updates/drivers/media/i2c/`;
+   it then has to be rebuilt by hand after every update.)
 3. Copies the overlay to `/boot/tegra234-p3767-camera-p3768-imx296-dual.dtbo`.
 4. Saves `/boot/extlinux/extlinux.conf` once, as
    `extlinux.conf.imx296-backup`.
@@ -122,8 +133,9 @@ boot without the overlay, or "IMX296 cameras" if it is not the default.
 
 **Rolling back:**
 - One boot: pick "primary kernel" in the menu.
-- For good: `sudo setup/install.sh --remove` deletes the entry, the overlay
-  and the module, sets `DEFAULT primary`, and runs `depmod`. It leaves
+- For good: `sudo setup/install.sh --remove` deletes the entry, the overlay,
+  the module (the DKMS package and source, the boot service and its state,
+  or a `--no-dkms` copy), sets `DEFAULT primary`, and runs `depmod`. It leaves
   `extlinux.conf` exactly as it was before the install. The backup from step
   4 stays in `/boot/extlinux/` in case it is needed.
 - Verified 2026-12-20 on the real `/boot`: after `--remove`, `extlinux.conf`
@@ -132,13 +144,45 @@ boot without the overlay, or "IMX296 cameras" if it is not the default.
   `sudo setup/install.sh --default` and a reboot with no menu input then
   brought both cameras back, and `ctest -L hw` passed.
 
-DKMS packaging, so the module is rebuilt after kernel updates, is to come.
-Until then, rerun steps 2 and 3 after a JetPack or kernel update.
+### Kernel and JetPack updates
+
+`nv_imx296-dkms.service` runs `nv_imx296-dkms-sync` at every boot of the
+`imx296` entry. It fingerprints the kernel version, NVIDIA's
+`tegra-camera.ko` and `/usr/src/nvidia/nvidia-public/Module.symvers`. When
+the fingerprint is unchanged and the module is installed, it does nothing
+(about 0.3 s). Otherwise it rebuilds the module with DKMS and loads it, so
+on the first boot after an update the cameras appear a few seconds later
+than usual. Check with:
+
+    systemctl status nv_imx296-dkms.service
+    journalctl -b -u nv_imx296-dkms.service
+    dkms status
+
+**Why at boot and not in the kernel package's hook:** DKMS's usual
+`AUTOINSTALL` path runs from `/etc/kernel/postinst.d` when the kernel package
+is installed. On L4T that hook runs with `--exit-on-error`, so a failed
+build would stop the hooks after it, which update extlinux and the initrd.
+It can also run before the new headers and NVIDIA's modules are unpacked,
+and it never runs when an update keeps the same `uname -r`. At boot every
+package is in place, and a failure only leaves the cameras unavailable.
+
+**Safety check:** NVIDIA's camera headers need a build-generated
+`conftest.h` that JetPack does not ship; we use a stand-in,
+`kernel/include/nvidia/conftest.h`. Its two settings change struct layouts
+shared with NVIDIA's prebuilt `tegra-camera.ko`, and a wrong value compiles
+cleanly and then corrupts memory. Before every build,
+`kernel/dkms-prebuild.sh` checks both against the target kernel, and checks
+that the headers and NVIDIA's symbol file exist. If any check fails, DKMS
+skips the build (exit 77), the journal says which check failed, and the
+cameras stay unavailable on that kernel until `conftest.h` is updated. A
+module built against stale NVIDIA symbols is refused by the kernel at load
+time (`CONFIG_MODVERSIONS`), so it cannot run either. Run the check by hand
+with `kernel/dkms-prebuild.sh [kernel-version]`.
 
 **Updating the driver** (after a `git pull` that changes `kernel/`), without
 a reboot:
 
-    make -C kernel && sudo setup/install.sh   # rebuild, copy, depmod; the boot entry is rewritten unchanged
+    sudo setup/install.sh                     # DKMS rebuild and install; the boot entry is rewritten unchanged
     sudo rmmod nv_imx296 && sudo modprobe nv_imx296
     sudo dmesg | tail                         # both sensors "found IMX296LL" and "bound"
 

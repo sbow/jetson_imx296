@@ -4,10 +4,15 @@
 # The stock "primary" entry is never modified, so it stays a working fallback:
 # pick it in the boot menu (HDMI or serial console, 30 s timeout).
 #
-#   make -C kernel && dt/build.sh       # build first, as your normal user
+#   dt/build.sh                         # build the overlay first, as your normal user
 #   sudo setup/install.sh --default     # install and boot "imx296" by default (recommended)
 #   sudo setup/install.sh               # install; "primary" stays the default
 #   sudo setup/install.sh --remove      # undo everything, "primary" default
+#
+# The module is built and installed with DKMS (apt install dkms), and
+# nv_imx296-dkms.service rebuilds it at boot after kernel or JetPack updates.
+# --no-dkms copies a module built with `make -C kernel` instead; it then has
+# to be rebuilt by hand after every update.
 #
 # See docs/install.md for what each step does and how to verify it.
 set -euo pipefail
@@ -23,14 +28,22 @@ dtbo_dst=/boot/$dtbo_name
 ko_src=$repo/kernel/nv_imx296.ko
 ko_dir=/lib/modules/$kver/updates/drivers/media/i2c
 ko_dst=$ko_dir/nv_imx296.ko
+dkms_name=nv_imx296
+dkms_ver=$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' "$repo/kernel/dkms.conf")
+dkms_src=/usr/src/$dkms_name-$dkms_ver
+sync_dst=/usr/local/sbin/nv_imx296-dkms-sync
+unit=nv_imx296-dkms.service
+unit_dst=/etc/systemd/system/$unit
 
 mode=install
 make_default=0
+use_dkms=1
 for arg in "$@"; do
 	case $arg in
 	--remove) mode=remove ;;
 	--default) make_default=1 ;;
-	-h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+	--no-dkms) use_dkms=0 ;;
+	-h|--help) sed -n '2,18p' "$0"; exit 0 ;;
 	*) echo "unknown option: $arg" >&2; exit 2 ;;
 	esac
 done
@@ -54,6 +67,31 @@ set_default() {
 	sed -i "s/^DEFAULT .*/DEFAULT $1/" "$conf"
 }
 
+# Remove the DKMS package, its source, the boot service and its state.
+remove_dkms() {
+	if [ -f "$unit_dst" ]; then
+		systemctl disable "$unit" >/dev/null 2>&1 || true
+		rm -f "$unit_dst"
+		systemctl daemon-reload
+		echo "removed $unit"
+	fi
+	rm -f "$sync_dst"
+	if command -v dkms >/dev/null && dkms status -m "$dkms_name" 2>/dev/null | grep -q .; then
+		for v in $(dkms status -m "$dkms_name" | sed -n 's|^[^/]*/\([^,:]*\).*|\1|p' | sort -u); do
+			dkms remove -m "$dkms_name" -v "$v" --all >/dev/null && echo "removed DKMS $dkms_name/$v"
+		done
+	fi
+	rm -rf /usr/src/"$dkms_name"-* /var/lib/"$dkms_name"
+}
+
+# Remove the module copied by --no-dkms.
+remove_copy() {
+	if [ -f "$ko_dst" ]; then
+		rm -f "$ko_dst"
+		echo "removed $ko_dst"
+	fi
+}
+
 if [ "$mode" = remove ]; then
 	if grep -q "^LABEL $label\$" "$conf"; then
 		tmp=$(mktemp)
@@ -65,20 +103,26 @@ if [ "$mode" = remove ]; then
 	set_default primary
 	echo "DEFAULT primary"
 	rm -f "$dtbo_dst" && echo "removed $dtbo_dst"
-	if [ -f "$ko_dst" ]; then
-		rm -f "$ko_dst"
-		depmod -a "$kver"
-		echo "removed $ko_dst"
-	fi
+	remove_dkms
+	remove_copy
+	depmod -a "$kver"
 	echo "done; reboot to return to the stock configuration"
 	exit 0
 fi
 
 # --- install ---------------------------------------------------------------
 [ -f "$dtbo_src" ] || { echo "missing $dtbo_src: run dt/build.sh" >&2; exit 1; }
-[ -f "$ko_src" ] || { echo "missing $ko_src: run make -C kernel" >&2; exit 1; }
-vm=$(modinfo -F vermagic "$ko_src" | awk '{print $1}')
-[ "$vm" = "$kver" ] || { echo "module built for $vm, running $kver: rebuild" >&2; exit 1; }
+if [ "$use_dkms" -eq 1 ]; then
+	command -v dkms >/dev/null || {
+		echo "dkms is not installed: sudo apt install dkms (or use --no-dkms)" >&2
+		exit 1
+	}
+	"$repo/kernel/dkms-prebuild.sh" "$kver" || exit 1
+else
+	[ -f "$ko_src" ] || { echo "missing $ko_src: run make -C kernel" >&2; exit 1; }
+	vm=$(modinfo -F vermagic "$ko_src" | awk '{print $1}')
+	[ "$vm" = "$kver" ] || { echo "module built for $vm, running $kver: rebuild" >&2; exit 1; }
+fi
 
 dtbs=(/boot/dtb/kernel_*.dtb)
 [ ${#dtbs[@]} -eq 1 ] && [ -f "${dtbs[0]}" ] || {
@@ -93,9 +137,30 @@ grep -q '^LABEL primary$' "$conf" || { echo "no 'LABEL primary' in $conf" >&2; e
 fdtoverlay -i "$fdt" -o /dev/null "$dtbo_src" ||
 	{ echo "overlay does not apply to $fdt" >&2; exit 1; }
 
-install -D -m 0644 "$ko_src" "$ko_dst"
-depmod -a "$kver"
-echo "installed $ko_dst"
+if [ "$use_dkms" -eq 1 ]; then
+	remove_copy
+	remove_dkms >/dev/null
+	mkdir -p "$dkms_src/include/nvidia"
+	for f in Makefile dkms.conf dkms-prebuild.sh nv_imx296.c imx296_mode_tbls.h imx296_timing.h; do
+		install -m 0644 "$repo/kernel/$f" "$dkms_src/$f"
+	done
+	chmod 0755 "$dkms_src/dkms-prebuild.sh"
+	install -m 0644 "$repo/kernel/include/nvidia/conftest.h" "$dkms_src/include/nvidia/"
+	dkms add -m "$dkms_name" -v "$dkms_ver" >/dev/null
+	echo "added DKMS $dkms_name/$dkms_ver ($dkms_src)"
+	install -m 0755 "$repo/setup/nv_imx296-dkms-sync" "$sync_dst"
+	"$sync_dst" --force || { echo "DKMS build failed; nothing else changed in /boot" >&2; exit 1; }
+	install -m 0644 "$repo/setup/$unit" "$unit_dst"
+	systemctl daemon-reload
+	systemctl enable "$unit" >/dev/null 2>&1
+	echo "enabled $unit (rebuilds the module at boot after kernel or JetPack updates)"
+	modinfo -n "$dkms_name"
+else
+	remove_dkms
+	install -D -m 0644 "$ko_src" "$ko_dst"
+	depmod -a "$kver"
+	echo "installed $ko_dst"
+fi
 
 install -m 0644 "$dtbo_src" "$dtbo_dst"
 echo "installed $dtbo_dst"

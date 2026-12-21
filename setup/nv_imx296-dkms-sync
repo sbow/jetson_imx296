@@ -1,0 +1,60 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+#
+# Keep the DKMS build of nv_imx296 in step with the running kernel and
+# NVIDIA's camera module. Installed to /usr/local/sbin by setup/install.sh
+# and run at boot by nv_imx296-dkms.service.
+#
+#   nv_imx296-dkms-sync           rebuild if the fingerprint changed, then load
+#   nv_imx296-dkms-sync --force   rebuild now, do not load (install.sh uses this)
+#
+# The fingerprint is the kernel version plus checksums of tegra-camera.ko and
+# NVIDIA's Module.symvers, so a JetPack update that replaces NVIDIA's modules
+# without changing `uname -r` is caught too.
+set -u
+
+name=nv_imx296
+k=$(uname -r)
+state=/var/lib/$name
+nv_oot=${NV_OOT:-/usr/src/nvidia/nvidia-public}
+
+force=0
+[ "${1:-}" = --force ] && force=1
+
+ver=$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' /usr/src/$name-*/dkms.conf 2>/dev/null | head -n1)
+[ -n "$ver" ] || { echo "$name: no DKMS source in /usr/src; run setup/install.sh" >&2; exit 1; }
+
+tc=$(modinfo -k "$k" -n tegra-camera 2>/dev/null || true)
+fp=$( {
+	echo "$k $ver"
+	[ -n "$tc" ] && sha256sum "$tc"
+	[ -f "$nv_oot/Module.symvers" ] && sha256sum "$nv_oot/Module.symvers"
+	sha256sum /usr/src/$name-$ver/* 2>/dev/null
+} | sha256sum | cut -d' ' -f1)
+
+installed=0
+dkms status -m $name -v "$ver" -k "$k" 2>/dev/null | grep -q ': installed' && installed=1
+
+if [ $force -eq 0 ] && [ $installed -eq 1 ] && [ "$(cat "$state/$k.fingerprint" 2>/dev/null)" = "$fp" ]; then
+	exit 0
+fi
+
+echo "$name: building for $k (DKMS $ver)"
+dkms remove -m $name -v "$ver" -k "$k" >/dev/null 2>&1 || true
+rm -f "$state/$k.fingerprint"
+# dkms 3.x drops the package from its tree when its last kernel is removed.
+dkms status -m $name -v "$ver" | grep -q . || dkms add -m $name -v "$ver" >/dev/null
+dkms install -m $name -v "$ver" -k "$k"
+rc=$?
+case $rc in
+0) ;;
+77) echo "$name: build skipped for $k; the cameras stay unavailable on this kernel" >&2; exit 0 ;;
+*) echo "$name: DKMS build failed ($rc); see /var/lib/dkms/$name/$ver/build/make.log" >&2; exit 1 ;;
+esac
+mkdir -p "$state"
+echo "$fp" > "$state/$k.fingerprint"
+
+if [ $force -eq 0 ] && ! lsmod | grep -qw $name; then
+	modprobe $name && echo "$name: loaded"
+fi
+exit 0

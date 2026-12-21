@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+# Rebuild nv_imx296 with DKMS at boot when the kernel or NVIDIA's camera
+# module changed, then load it. A no-op (a few checksums) on normal boots.
+# Installed by setup/install.sh; see docs/install.md.
+[Unit]
+Description=Rebuild the IMX296 camera driver (nv_imx296) for the running kernel
+After=local-fs.target systemd-udev-trigger.service
+ConditionPathExists=/proc/device-tree/tegra-camera-platform
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nv_imx296-dkms-sync
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=multi-user.target
