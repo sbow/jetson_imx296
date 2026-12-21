@@ -14,12 +14,11 @@ L4T R39.2.2, kernel 6.8.12-1029-tegra.
 | Sensors reachable over I2C without a driver | works on both ports, isolated by the mux (verified 2026-12-20) |
 | Kernel module `nv_imx296.ko` | loads and probes both sensors (verified 2026-12-20) |
 | Device-tree overlay | boots from the `imx296` entry; `primary` still boots stock (verified 2026-12-20) |
-| Install script, boot entry | run on `/boot`, reinstalled once over itself (verified 2026-12-20) |
+| Install script, boot entry | run on `/boot`, reinstalled once over itself; `--remove`, reboot to stock, `--default` reinstall, reboot to cameras with no menu input (verified 2026-12-20) |
 | Capture with `v4l2-ctl` | 1456x1088 RAW10 at 60.00 fps on each camera, and on both at once, no drops (verified 2026-12-20) |
 | `libimx296`, `imx296_stream`, `ctest -L hw` | pass on both cameras (verified 2026-12-20) |
 
-Not done yet: DKMS packaging, and the `--remove` path has only been tested on
-a copy of `extlinux.conf`.
+Not done yet: DKMS packaging.
 
 ## 1. Check the hardware (no driver, no reboot)
 
@@ -89,8 +88,12 @@ board, `/boot/tegra234-p3767-camera-p3768-imx219-dual.dtbo`):
 
 ## 3. Install the module and the boot entry (root, then reboot)
 
-    sudo setup/install.sh              # "primary" stays the default
-    sudo setup/install.sh --default    # or: boot "imx296" by default
+    sudo setup/install.sh --default    # recommended: boot "imx296" by default
+    sudo setup/install.sh              # or: add the entry, "primary" stays the default
+
+With `--default` the board boots the cameras with no input at the boot menu;
+"primary kernel" stays in the menu as the fallback. Without it, the
+`imx296` entry has to be picked in the menu at every boot.
 
 **What it does:**
 1. Checks the module matches the running kernel and that the overlay applies
@@ -114,8 +117,8 @@ Running it again replaces the entry rather than adding a second one.
 **Choosing the entry at boot:** the boot menu waits 30 s
 (`TIMEOUT 30`). Use a keyboard and monitor, or the debug serial console
 (115200 8N1, a 3.3 V USB-UART adapter on button header J14: pin 3 is the
-Jetson's RXD, pin 4 its TXD; carrier spec SP-11324-001, table 3-4). Pick "IMX296 cameras" to test, or
-"primary kernel" to boot without the overlay.
+Jetson's RXD, pin 4 its TXD; carrier spec SP-11324-001, table 3-4). The default entry boots when the timeout runs out. Pick "primary kernel" to
+boot without the overlay, or "IMX296 cameras" if it is not the default.
 
 **Rolling back:**
 - One boot: pick "primary kernel" in the menu.
@@ -123,6 +126,11 @@ Jetson's RXD, pin 4 its TXD; carrier spec SP-11324-001, table 3-4). Pick "IMX296
   and the module, sets `DEFAULT primary`, and runs `depmod`. It leaves
   `extlinux.conf` exactly as it was before the install. The backup from step
   4 stays in `/boot/extlinux/` in case it is needed.
+- Verified 2026-12-20 on the real `/boot`: after `--remove`, `extlinux.conf`
+  was byte-identical to the backup, and the reboot came up stock (no
+  `tegra-camera-platform` node, no `nv_imx296`, no camera video nodes).
+  `sudo setup/install.sh --default` and a reboot with no menu input then
+  brought both cameras back, and `ctest -L hw` passed.
 
 DKMS packaging, so the module is rebuilt after kernel updates, is to come.
 Until then, rerun steps 2 and 3 after a JetPack or kernel update.

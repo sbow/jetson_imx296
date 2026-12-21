@@ -5,8 +5,8 @@
 # pick it in the boot menu (HDMI or serial console, 30 s timeout).
 #
 #   make -C kernel && dt/build.sh       # build first, as your normal user
+#   sudo setup/install.sh --default     # install and boot "imx296" by default (recommended)
 #   sudo setup/install.sh               # install; "primary" stays the default
-#   sudo setup/install.sh --default     # install and boot "imx296" by default
 #   sudo setup/install.sh --remove      # undo everything, "primary" default
 #
 # See docs/install.md for what each step does and how to verify it.

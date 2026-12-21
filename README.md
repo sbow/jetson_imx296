@@ -30,7 +30,7 @@ method; it is kept up to date with every change.
     tools/imx296_i2c_probe.sh       # no driver needed: sensor identity, temperature, EEPROM on each port
 
     make -C kernel && dt/build.sh   # build the kernel module and the overlay
-    sudo setup/install.sh           # install them and add an "imx296" boot entry ("primary" untouched)
+    sudo setup/install.sh --default # install them, add an "imx296" boot entry and make it the default ("primary" untouched, still in the menu)
 
     # after booting the imx296 entry:
     build/imx296_info               # cameras, ports, nodes, format, controls
