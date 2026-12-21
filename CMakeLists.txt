@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-project(jetson_imx296 LANGUAGES C CXX)
+project(jetson_imx296 VERSION 1.0.0 LANGUAGES C CXX)
+include(GNUInstallDirs)
+set(GS_INCLUDE_INSTALL_DIR ${CMAKE_INSTALL_INCLUDEDIR}/jetson_imx296)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,11 +22,13 @@ enable_testing()
 add_library(gs_core STATIC src/core/buffer_allocator.cc src/core/clock_sync.cc
                            src/core/realtime.cc src/core/allan.cc)
 target_link_libraries(gs_core PUBLIC Threads::Threads)
-target_include_directories(gs_core PUBLIC src)
+target_include_directories(gs_core PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
+                                          $<INSTALL_INTERFACE:${GS_INCLUDE_INSTALL_DIR}>)
 
 # Sensor timing math shared by the kernel driver and userspace (header-only C).
 add_library(imx296_math INTERFACE)
-target_include_directories(imx296_math INTERFACE kernel)
+target_include_directories(imx296_math INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/kernel>
+                                              $<INSTALL_INTERFACE:${GS_INCLUDE_INSTALL_DIR}>)
 
 # libimx296: discovery, V4L2 capture and controls, pixel layout helpers.
 add_library(imx296 STATIC src/imx296/discovery.cc src/imx296/camera.cc
@@ -35,6 +39,9 @@ target_link_libraries(imx296 PUBLIC gs_core PRIVATE imx296_math)
 set_source_files_properties(src/imx296/pixel.cc PROPERTIES COMPILE_OPTIONS -O3)
 
 set(GS_CUDA_FREE_LIBRARIES gs_core imx296)
+# The names other projects use, in-tree (add_subdirectory) and installed.
+add_library(jetson_imx296::gs_core ALIAS gs_core)
+add_library(jetson_imx296::imx296 ALIAS imx296)
 
 add_executable(clock_sync_test tests/clock_sync_test.cc)
 target_link_libraries(clock_sync_test PRIVATE gs_core)
@@ -94,6 +101,7 @@ if(GS_WITH_CUDA)
     add_library(gs_cuda STATIC src/cuda/pinned_allocator.cc
                                src/cuda/frame_stats.cu)
     target_link_libraries(gs_cuda PUBLIC gs_core CUDA::cudart)
+    add_library(jetson_imx296::gs_cuda ALIAS gs_cuda)
     set(GS_HAVE_CUDA ON)
 
     add_executable(gs_cuda_selftest tests/cuda_selftest.cc)
@@ -179,3 +187,52 @@ if(GS_HAVE_CUDA)
   target_link_libraries(imx296_stream PRIVATE gs_cuda)
   target_compile_definitions(imx296_stream PRIVATE GS_HAVE_CUDA=1)
 endif()
+
+# ---------------------------------------------------------------------------
+# Examples (also buildable on their own against the installed package).
+# ---------------------------------------------------------------------------
+add_subdirectory(examples)
+
+# ---------------------------------------------------------------------------
+# Install and package export: `cmake --install build` puts the libraries,
+# headers and tools under CMAKE_INSTALL_PREFIX, and other projects use
+# find_package(jetson_imx296) with targets jetson_imx296::imx296 (and
+# ::gs_core, ::gs_cuda when built). The kernel module and overlay are
+# installed by setup/install.sh, not here.
+# ---------------------------------------------------------------------------
+set(gs_install_targets gs_core imx296_math imx296)
+if(GS_HAVE_CUDA)
+  list(APPEND gs_install_targets gs_cuda)
+  install(FILES src/cuda/pinned_allocator.h src/cuda/frame_stats.h
+          DESTINATION ${GS_INCLUDE_INSTALL_DIR}/cuda)
+endif()
+install(TARGETS ${gs_install_targets} EXPORT jetson_imx296Targets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY src/core/ DESTINATION ${GS_INCLUDE_INSTALL_DIR}/core
+        FILES_MATCHING PATTERN "*.h")
+install(DIRECTORY src/imx296/ DESTINATION ${GS_INCLUDE_INSTALL_DIR}/imx296
+        FILES_MATCHING PATTERN "*.h")
+install(FILES kernel/imx296_timing.h DESTINATION ${GS_INCLUDE_INSTALL_DIR})
+install(TARGETS imx296_info imx296_stream imx296_pair imx296_steer
+                imx296_expgain imx296_dark gs_load
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(EXPORT jetson_imx296Targets NAMESPACE jetson_imx296::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/jetson_imx296)
+include(CMakePackageConfigHelpers)
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/jetson_imx296Config.cmake.in [=[
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+if(@GS_HAVE_CUDA@)
+  find_dependency(CUDAToolkit)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/jetson_imx296Targets.cmake")
+]=])
+configure_package_config_file(${CMAKE_CURRENT_BINARY_DIR}/jetson_imx296Config.cmake.in
+  ${CMAKE_CURRENT_BINARY_DIR}/jetson_imx296Config.cmake
+  INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/jetson_imx296)
+write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/jetson_imx296ConfigVersion.cmake
+  COMPATIBILITY SameMajorVersion)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/jetson_imx296Config.cmake
+              ${CMAKE_CURRENT_BINARY_DIR}/jetson_imx296ConfigVersion.cmake
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/jetson_imx296)

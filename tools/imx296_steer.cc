@@ -7,6 +7,9 @@
 ///        imx296_steer --lock [--seconds S] [--target-us U] [--csv FILE]
 ///                     [--report FILE]
 ///
+/// Defaults: --port 1 (CAM1), --pulses 20, --lines 1, --seconds 60,
+/// --target-us 0; no CSV or report file unless given.
+///
 /// --probe streams one camera at 60 fps and, every 60th frame, sets VMAX to
 /// 1125 + L lines from the frame callback, restoring 1125 in the next
 /// callback. It reports, for frames k = -1..4 after the callback that wrote
@@ -14,7 +17,7 @@
 /// which frame takes the change, by how much, and whether it lasts one frame.
 ///
 /// --lock streams both cameras at 60 fps and keeps the paired offset
-/// (CAM1 - CAM0) at --target-us (default 0) with PhaseLockController
+/// (CAM1 - CAM0) at --target-us with PhaseLockController
 /// (imx296/pair.h): whichever camera is ahead gets one frame lengthened by
 /// whole lines. Reports the pull-in, the offset once locked, and the
 /// corrections made. Restores 60 fps on both cameras when done.

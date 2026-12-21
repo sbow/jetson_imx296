@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
-// Unit tests for imx296/pair.h on synthetic timestamp streams: two cameras
-// whose crystals differ, with jitter, dropped frames, a phase wrap, and
-// interleaved arrival.
+// Unit tests for imx296/pair.h: WrapOffset, UnwrapOffsets, FitLine and
+// NominalFramePeriodNs; FramePairer on synthetic timestamp streams (two
+// cameras whose crystals differ, with jitter, dropped frames, a phase wrap,
+// and interleaved arrival); and PhaseLockController in a closed-loop
+// simulation of two drifting cameras with the measured actuation delay.
 
 #include <cmath>
 #include <cstdio>
@@ -151,18 +153,18 @@ int main() {
     const int frames = 60 * 600;
     while (seq[0] < uint32_t(frames) && seq[1] < uint32_t(frames)) {
       const int c = clean[0] <= clean[1] ? 0 : 1;
-      const uint32_t n = seq[c]++;
-      const int64_t t = int64_t(std::llround((clean[c] + jit(rng)) / 1000)) * 1000;
+      const uint32_t idx = seq[c]++;
+      const int64_t t_ns = int64_t(std::llround((clean[c] + jit(rng)) / 1000)) * 1000;
       if (pending[c] > 0) {                   // this frame's callback writes it
-        extra[c][n + 3] += pending[c];
+        extra[c][idx + 3] += pending[c];
         pending[c] = 0;
       }
-      const auto it = extra[c].find(n + 1);   // period ending at frame n + 1
+      const auto it = extra[c].find(idx + 1);  // period ending at frame idx + 1
       clean[c] += per[c] + (it == extra[c].end() ? 0 : it->second * line);
       const size_t before = lpairs.size();
       const uint64_t unmatched_before = lp.unmatched(0) + lp.unmatched(1);
-      lp.Push(c, {n, t}, &lpairs);
-      if (t > lock_by_ns)
+      lp.Push(c, {idx, t_ns}, &lpairs);
+      if (t_ns > lock_by_ns)
         unmatched_after_lock += lp.unmatched(0) + lp.unmatched(1) - unmatched_before;
       for (size_t i = before; i < lpairs.size(); ++i) {
         const auto a = ctl.Update(lpairs[i]);

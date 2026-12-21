@@ -57,8 +57,8 @@ bool WritePgm(const char* path, const void* data, int width, int height,
     for (int y = 0; y < height && ok; ++y) {
       const uint16_t* s = Row(data, stride_bytes, y);
       for (int x = 0; x < width; ++x) {
-        row[2 * x] = s[x] >> 8;
-        row[2 * x + 1] = s[x] & 0xff;
+        row[2 * x] = static_cast<uint8_t>(s[x] >> 8);
+        row[2 * x + 1] = static_cast<uint8_t>(s[x] & 0xff);
       }
       ok = std::fwrite(row.data(), 1, row.size(), f) == row.size();
     }

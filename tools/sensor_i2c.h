@@ -18,8 +18,11 @@
 
 namespace gscam::tools {
 
+/// 7-bit I2C address of the IMX296 on both CSI ports.
 inline constexpr int kSensorAddr = 0x1a;
 
+/// Writes one byte to 16-bit register @p reg of the sensor on /dev/i2c-@p bus.
+/// Opens and closes the device on every call. Returns false on any error.
 inline bool I2cWrite(int bus, uint16_t reg, uint8_t val) {
   const std::string path = "/dev/i2c-" + std::to_string(bus);
   const int fd = open(path.c_str(), O_RDWR);
@@ -31,7 +34,9 @@ inline bool I2cWrite(int bus, uint16_t reg, uint8_t val) {
   return ok;
 }
 
-/// Returns the byte, or -1.
+/// Reads one byte of 16-bit register @p reg (address write, then a
+/// separate read). Opens and closes the device on every call. Returns the
+/// byte, or -1 on any error.
 inline int I2cRead(int bus, uint16_t reg) {
   const std::string path = "/dev/i2c-" + std::to_string(bus);
   const int fd = open(path.c_str(), O_RDWR);
@@ -43,11 +48,16 @@ inline int I2cRead(int bus, uint16_t reg) {
   return ok ? val : -1;
 }
 
-/// 16-bit little-endian register (low byte at @p reg). Returns -1 on error.
+/// 16-bit little-endian register (low byte at @p reg), read as two single
+/// bytes, so not atomic while the sensor updates it. Returns -1 on error.
 inline int I2cRead16(int bus, uint16_t reg) {
   const int lo = I2cRead(bus, reg), hi = I2cRead(bus, uint16_t(reg + 1));
   return lo < 0 || hi < 0 ? -1 : lo | (hi << 8);
 }
+/// Writes a 16-bit little-endian register as two single-byte writes (low
+/// byte first). Not atomic: while streaming, a frame can latch one byte
+/// without the other; wrap multi-byte values in REGHOLD (0x3008 = 1, then
+/// 0) to have them latched together. Returns false on any error.
 inline bool I2cWrite16(int bus, uint16_t reg, uint16_t val) {
   return I2cWrite(bus, reg, uint8_t(val & 0xff)) && I2cWrite(bus, uint16_t(reg + 1), uint8_t(val >> 8));
 }

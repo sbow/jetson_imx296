@@ -25,6 +25,8 @@ imx296_*.toml
 imx296_*.csv
 imx296_*.log
 !data/imx296/imx296_model.toml
+# Plots generated from data/ by tools/plots/plot_reports.py
+!docs/images/*.png
 
 # Vendor documents: copyrighted, linked from docs/innomaker_review.md instead
 docs/*.pdf

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+#
 # Bootstrap from a clean clone: build the userspace libraries and tools into
 # build/ and run the unit tests. Pass extra CMake options through, e.g.
 #   ./init.sh -DGS_WITH_CUDA=OFF

@@ -6,6 +6,9 @@
 ///                       [--csv FILE] [--skip-latency] [--latency-only]
 ///                       [--verbose]
 ///
+/// Defaults: both cameras, --fps 57, --frames 48 (frames averaged per
+/// measurement); no report or CSV file unless given.
+///
 /// Needs a still scene and steady lighting; no lens cap. For each camera:
 ///  1. flicker: frame-to-frame variation of the mean at 1 ms exposure.
 ///     Measurements run at --fps (default 57) so that mains flicker
@@ -24,13 +27,19 @@
 ///  5. latency: which frame an exposure or gain change written from a frame
 ///     callback lands on, the write time after the frame's start (timestamp)
 ///     that decides it, and whether a frame is split (top and bottom halves
-///     at different levels), with GAINDLY 0x08 (immediate, the driver's) and
-///     0x09 (latched at frame start). Then gain +6 dB and exposure halved in
-///     one write: any frame off the constant level got one change without
-///     the other. GAINDLY is written over /dev/i2c-N while streaming; the
-///     driver restores its value at the next stream start.
+///     at different levels), with GAINDLY 0x08 (mainline's: no delay, so
+///     gain lands one frame before an exposure change written with it) and
+///     0x09 (the driver's: gain latched one frame later, so it lands with
+///     the exposure). Then gain +6 dB and exposure halved in one write: any
+///     frame off the constant level got one change without the other.
+///     GAINDLY is written over /dev/i2c-N while streaming; the tool writes
+///     the driver's value back afterwards, and the driver rewrites it at
+///     every stream start.
 /// Means are over a 4x4-subsampled mask of pixels that stay below 900 at
 /// the brightest setting used.
+/// The black level measured is the driver's: it runs with the black-level
+/// servo off (BLKLEVELAUTO 0xf0) and writes BLKLEVEL with every gain to
+/// hold black near 60 counts (imx296_dark characterizes the sensor itself).
 
 #include <algorithm>
 #include <atomic>
@@ -82,7 +91,7 @@ struct FrameStat {
 /// mask; lets the main thread change controls and wait for frames.
 class Session {
  public:
-  Session(im::Imx296Camera* cam) : cam_(cam) {}
+  explicit Session(im::Imx296Camera* cam) : cam_(cam) {}
 
   bool Start(double fps, std::string* err) {
     im::StreamConfig cfg;
@@ -433,7 +442,7 @@ int RunCamera(int port, double fps, int frames, bool latency, Report& rep, FILE*
     if (csv) std::fprintf(csv, "port,test,gain_db10,lines,exposure_us,value,extra\n");
     for (int gi = 0; gi < 3; ++gi) {
       const int g = gains[gi];
-      const int max_lines = std::max(4, int(Lines(exposure_for(300, g), vmax)));
+      const int max_lines = std::max(4, Lines(exposure_for(300, g), vmax));
       std::vector<int> ls;
       for (int l : {1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512,
                     768, 1024})

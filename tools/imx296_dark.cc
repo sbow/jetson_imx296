@@ -5,6 +5,10 @@
 /// usage: imx296_dark [--port 0|1] [--frames N] [--report FILE] [--csv FILE]
 ///                    [--skip-exposure] [--skip-auto] [--driver-check] [--verbose]
 ///
+/// Defaults: both cameras, --frames 64 (frames per measurement point; at
+/// least 4); no report or CSV file unless given. --skip-exposure and
+/// --skip-auto skip sections 2 and 3.
+///
 /// Every statistic is over the full frame (1456 x 1088), pixel = word >> 6.
 /// For each camera:
 ///  0. light check (servo off): the frame mean at 24 dB with the longest exposure at

@@ -29,7 +29,7 @@ fp=$( {
 	echo "$k $ver"
 	[ -n "$tc" ] && sha256sum "$tc"
 	[ -f "$nv_oot/Module.symvers" ] && sha256sum "$nv_oot/Module.symvers"
-	sha256sum /usr/src/$name-$ver/* 2>/dev/null
+	find "/usr/src/$name-$ver" -type f -exec sha256sum {} + 2>/dev/null | sort
 } | sha256sum | cut -d' ' -f1)
 
 installed=0

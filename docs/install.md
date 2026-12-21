@@ -2,9 +2,14 @@
 
 This page describes the **current working method**. It is updated in the same
 change as any change to the driver, overlay or install script. Failed
-approaches are recorded in the README's "Device learnings".
+approaches are recorded in [`learnings.md`](learnings.md), and the design
+decisions behind the method in [`adr/`](adr/README.md) (boot entry:
+[0004](adr/0004-separate-imx296-boot-entry.md); DKMS:
+[0005](adr/0005-dkms-autoinstall-off-boot-rebuild.md); build safety check:
+[0003](adr/0003-conftest-stand-in-checked-before-build.md)). The flow is
+drawn in [architecture.md, D4](architecture.md#d4-install-boot-and-dkms-lifecycle).
 
-Last updated: 2026-12-20. Tested on: Orin Nano Super dev kit (P3768 + P3767-0005),
+Last updated: 2026-12-21. Tested on: Orin Nano Super dev kit (P3768 + P3767-0005),
 L4T R39.2.2, kernel 6.8.12-1029-tegra.
 
 ## Status
@@ -17,7 +22,6 @@ L4T R39.2.2, kernel 6.8.12-1029-tegra.
 | Install script, boot entry | run on `/boot`, reinstalled once over itself; `--remove`, reboot to stock, `--default` reinstall, reboot to cameras with no menu input (verified 2026-12-20) |
 | Capture with `v4l2-ctl` | 1456x1088 RAW10 at 60.00 fps on each camera, and on both at once, no drops (verified 2026-12-20) |
 | `libimx296`, `imx296_stream`, `ctest -L hw` | pass on both cameras (verified 2026-12-20) |
-
 | DKMS packaging, rebuild at boot after updates | installs, builds and loads; rebuilds and loads at boot when the module is missing or NVIDIA's camera module changed (verified 2026-12-20) |
 
 ## 1. Check the hardware (no driver, no reboot)
@@ -263,3 +267,18 @@ err_data N` gives the reason as a bit mask; the bits are the
 `CAPTURE_VI_ENGINE_STATUS_*` values in
 `/usr/src/nvidia/nvidia-public/include/soc/tegra/camrtc-capture.h`.
 
+
+## Troubleshooting
+
+| Symptom | Likely cause and fix |
+|---|---|
+| No `vi-output, nv_imx296` devices after boot | Check which entry booted: `ls /proc/device-tree/tegra-camera-platform` exists only with the overlay. If it is missing, the `primary` entry booted; pick "IMX296 cameras" or reinstall with `--default`. If it exists, check `lsmod \| grep nv_imx296`, `dkms status` and `journalctl -b -u nv_imx296-dkms.service`. |
+| The boot service says "not building for ..." | The DKMS pre-build check refused the kernel: headers or NVIDIA's OOT headers are missing, or `tegra-camera.ko` no longer matches `kernel/include/nvidia/conftest.h`. The message names the check. Install the missing package, or update `conftest.h` as its comment explains, then `sudo setup/install.sh`. See "Kernel and JetPack updates". |
+| `modprobe nv_imx296` fails with "disagrees about version of symbol" | The module was built against other NVIDIA modules than the ones installed (a JetPack update). Rebuild: `sudo /usr/local/sbin/nv_imx296-dkms-sync --force && sudo modprobe nv_imx296`. |
+| Only one camera appears, or `dmesg` shows I2C read errors for one port | The cable or its seating. Power off and reseat both ends (contacts facing the right way). On the stock boot, `tools/imx296_i2c_probe.sh` checks each port with no driver. |
+| The board does not boot from the `imx296` entry | Pick "primary kernel" in the boot menu (monitor and keyboard, or the serial console, see step 3), then `sudo setup/install.sh --remove`. |
+| The last 16 pixels of odd rows are 0 | The capture used VI's default stride. Set `preferred_stride=2944` (step 4). The library and tools do this. |
+| Capture times out, or frames come back flagged as errors | Run `tools/imx296_capture_debug.sh` (step 4) and decode `err_data`. `EMBED_INFRINGE` means the overlay does not declare the sensor's 2 embedded lines (`embedded_metadata_height = "2"`, see [learnings](learnings.md#bring-up-on-hardware-driver--overlay)). |
+| `/dev/videoN` numbers changed | Normal: they depend on probe order and other cameras. Find the cameras by name (step 4) or use the library, which finds them by port. |
+| `imx296_stream` reports `missed` frames | The frame callback took longer than a frame period, so VI had no free buffer. Make `on_frame` faster or hand frames to another thread; `--rt PRIO` runs the capture thread at real-time priority. |
+| Kernel panic when unloading the module | An Argus client (`nvarguscamerasrc`) was running ([R23](../README.md#resources)). Stop every camera client before `rmmod`. |

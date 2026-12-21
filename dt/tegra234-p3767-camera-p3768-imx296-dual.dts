@@ -162,7 +162,11 @@
 				};
 
 				cam_i2cmux {
+					#address-cells = <1>;
+					#size-cells = <0>;
 					i2c@0 {
+						#address-cells = <1>;
+						#size-cells = <0>;
 						imx296_cam0: imx296_a@1a {
 							compatible = "sony,imx296";
 							reg = <0x1a>;
@@ -188,6 +192,8 @@
 						};
 					};
 					i2c@1 {
+						#address-cells = <1>;
+						#size-cells = <0>;
 						imx296_cam1: imx296_c@1a {
 							compatible = "sony,imx296";
 							reg = <0x1a>;

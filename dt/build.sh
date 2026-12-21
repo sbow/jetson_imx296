@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+#
 # Build the device-tree overlays in dt/ (cpp for the GPIO macros, then
 # dtc -@ so the overlay keeps its symbols and fixups).
 #

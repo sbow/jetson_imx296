@@ -1,6 +1,8 @@
 // Unit test for kernel/imx296_timing.h, the arithmetic shared by the kernel
-// driver and userspace. Expected values are worked by hand from the
-// constants in the header (mainline imx296.c), not taken from the code.
+// driver and userspace. Expected values are worked by hand, not taken from
+// the code: timing from the mainline imx296.c constants in the header, and
+// gain and black-level compensation from the values measured here
+// (imx296_dark, see docs/learnings.md).
 #include "imx296_timing.h"
 
 #include <cstdio>
@@ -38,6 +40,12 @@ int main() {
 
   // 1 fps: 67500 lines. 0 fps (invalid) -> the slowest the register allows.
   EQ(imx296_vmax_for_ufps(1000000ull, hmax, IMX296_HEIGHT), 67500u);
+  // Long frames must not overflow: 1 s exactly, and the 20-bit maximum
+  // (1048575 lines = 15.5344444 s).
+  EQ(imx296_frame_ps(67500, hmax), 1000000000000ull);
+  EQ(imx296_frame_ps(IMX296_VMAX_MAX, hmax), 15534444444444ull);
+  // A huge rate is clamped before ufps * hmax could wrap.
+  EQ(imx296_vmax_for_ufps(UINT64_MAX / 2, hmax, IMX296_HEIGHT), 1118u);
   EQ(imx296_vmax_for_ufps(0, hmax, IMX296_HEIGHT), IMX296_VMAX_MAX);
 
   // 10 ms exposure: (10000 - 14.26) us / 14.8148 us = 674.03 -> 674 lines,

@@ -5,6 +5,9 @@
 /// usage: imx296_pair [--seconds S] [--fps F] [--restarts N] [--csv FILE]
 ///                    [--report FILE]
 ///
+/// Defaults: --seconds 60, --fps 60, --restarts 0; no CSV or report file
+/// unless given.
+///
 /// Streams both cameras at the same frame-rate setting and reports, from the
 /// VI timestamps in system-counter time (the hardware counter, not slewed by
 /// NTP):

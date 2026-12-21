@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+#
 # Probe the IMX296 sensors over I2C from userspace, with no driver or
 # device-tree overlay. Needs i2c-tools and libgpiod v1 tools, and membership
 # of the i2c and gpio groups (no root).
@@ -30,7 +32,7 @@ mux=$(gpiofind PCC.03) || { echo "GPIO line PCC.03 not found" >&2; exit 1; }
 hold_pid=""
 select_port() {  # 0 = CAM0, 1 = CAM1
   release
-  gpioset --mode=signal $mux=$1 & hold_pid=$!
+  gpioset --mode=signal "$mux=$1" & hold_pid=$!
   sleep 0.3
 }
 release() {
@@ -42,7 +44,7 @@ release() {
 }
 restore() {  # boot state: output, low (CAM0 selected)
   release
-  gpioset --mode=time --usec=1000 $mux=0
+  gpioset --mode=time --usec=1000 "$mux=0"
 }
 trap restore EXIT
 

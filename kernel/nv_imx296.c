@@ -13,7 +13,8 @@
  *  - mainline drivers/media/i2c/imx296.c (register map, init sequence,
  *    INCK settings), Copyright 2019 Laurent Pinchart, GPL-2.0.
  *
- * Design notes (each is a verified finding, see the README learnings):
+ * Design notes (each is a verified finding, see docs/learnings.md; the
+ * decisions are recorded in docs/adr/):
  *  - The module ignores the CAMx_PWDN line (DT "reset-gpios") and is always
  *    powered, so a "power off" does not reset the sensor and registers
  *    persist across driver reloads. set_mode() therefore writes every
@@ -25,6 +26,18 @@
  *  - tegracam calls the control setters only while the sensor is powered
  *    and does not replay them at stream start, so set_mode() applies the
  *    current exposure, frame rate and gain values itself.
+ *  - Gain is latched one frame later (GAINDLY 1-frame), so a gain and an
+ *    exposure change written together land on the same frame.
+ *  - tegracam's group_hold control holds REGHOLD across several control
+ *    writes; without it each setter takes and releases REGHOLD itself.
+ *  - The black-level servo is off; BLKLEVEL follows the gain.
+ *
+ * Serialization: tegracam calls the control setters with the V4L2 control
+ * handler lock held, and set_mode/start/stop from the subdev stream path.
+ * struct imx296 is only touched from those callbacks. set_mode reads the
+ * current control values without the control lock (imx296_ctrl_value);
+ * userspace does not change controls during STREAMON, and an s64 read is
+ * single-copy atomic on arm64.
  *
  * Controls (tegracam units):
  *  - gain:       tenths of a dB, 0..480 (gain_factor 10), the register code.
@@ -33,6 +46,8 @@
  *  - exposure:   microseconds, rounded to whole lines of 14.815 us, plus the
  *                sensor's fixed 14.26 us; clamped to the frame time.
  *  - frame rate: micro-fps; sets VMAX, keeps the exposure in microseconds.
+ *  - group_hold: added by tegracam; 1 holds REGHOLD, 0 releases it, so the
+ *                writes in between are latched on the same frame.
  */
 
 #include <nvidia/conftest.h>
@@ -110,13 +125,14 @@ static const u32 ctrl_cid_list[] = {
 	/* GROUP_HOLD: tegracam adds it itself and rejects a duplicate. */
 };
 
+/* Per-sensor state; see "Serialization" in the file header. */
 struct imx296 {
 	struct i2c_client		*i2c_client;
 	struct v4l2_subdev		*subdev;
 	struct camera_common_data	*s_data;
 	struct tegracam_device		*tc_dev;
-	u32				vmax;		/* lines */
-	s64				exposure_us;	/* last requested */
+	u32				vmax;		/* lines per frame, as written */
+	s64				exposure_us;	/* last requested, us (kept across frame-rate changes) */
 	bool				group_hold;	/* REGHOLD held by userspace */
 };
 
@@ -131,12 +147,15 @@ static const struct regmap_config sensor_regmap_config = {
  * Register access
  */
 
+/* Reads a 1-3 byte little-endian register value into *val. */
 static int imx296_read(struct camera_common_data *s_data, u16 reg,
 		       unsigned int len, u32 *val)
 {
 	u8 b[3] = { 0, 0, 0 };
 	int err;
 
+	if (WARN_ON(len < 1 || len > sizeof(b)))
+		return -EINVAL;
 	err = regmap_bulk_read(s_data->regmap, reg, b, len);
 	if (err) {
 		dev_err(s_data->dev, "read 0x%04x failed: %d\n", reg, err);
@@ -146,7 +165,11 @@ static int imx296_read(struct camera_common_data *s_data, u16 reg,
 	return 0;
 }
 
-/* Writes len bytes little-endian; *err accumulates the first failure. */
+/*
+ * Writes len (1-3) bytes little-endian. *err accumulates the first failure:
+ * once it is set, later writes are skipped, so a sequence can be checked
+ * once at the end.
+ */
 static void imx296_write(struct camera_common_data *s_data, u16 reg,
 			 unsigned int len, u32 val, int *err)
 {
@@ -155,6 +178,10 @@ static void imx296_write(struct camera_common_data *s_data, u16 reg,
 
 	if (*err)
 		return;
+	if (WARN_ON(len < 1 || len > sizeof(b))) {
+		*err = -EINVAL;
+		return;
+	}
 	ret = regmap_bulk_write(s_data->regmap, reg, b, len);
 	if (ret) {
 		dev_err(s_data->dev, "%u-byte write 0x%04x = 0x%x failed: %d\n",
@@ -276,6 +303,11 @@ static int imx296_set_gain(struct tegracam_device *tc_dev, s64 val)
 	return err;
 }
 
+/*
+ * Frame rate in micro-fps: sets VMAX to the nearest line (clamped to
+ * [height + 30, 0xfffff]) and rewrites SHS1 so the exposure in microseconds
+ * is kept, clamped to the new frame time. -EINVAL for val <= 0.
+ */
 static int imx296_set_frame_rate(struct tegracam_device *tc_dev, s64 val)
 {
 	struct imx296 *priv = tegracam_get_privdata(tc_dev);
@@ -288,6 +320,7 @@ static int imx296_set_frame_rate(struct tegracam_device *tc_dev, s64 val)
 	return imx296_apply_timing(priv, vmax, priv->exposure_us);
 }
 
+/* Exposure in microseconds at the current VMAX (see imx296_exposure_lines). */
 static int imx296_set_exposure(struct tegracam_device *tc_dev, s64 val)
 {
 	struct imx296 *priv = tegracam_get_privdata(tc_dev);
@@ -367,6 +400,12 @@ static int imx296_power_get(struct tegracam_device *tc_dev)
 	struct camera_common_power_rail *pw = s_data->power;
 	struct gpio_desc *gpiod;
 
+	/*
+	 * DT "reset-gpios" is the module's CAMx_PWDN line, used as an enable:
+	 * driven 1 (high, ACTIVE_HIGH in the overlay) to run, 0 to power down.
+	 * These modules ignore it (verified), so it is driven only for modules
+	 * that honour it.
+	 */
 	gpiod = devm_gpiod_get_optional(tc_dev->dev, "reset", GPIOD_OUT_LOW);
 	if (IS_ERR(gpiod))
 		return dev_err_probe(tc_dev->dev, PTR_ERR(gpiod),
@@ -404,6 +443,14 @@ static struct camera_common_pdata *imx296_parse_dt(struct tegracam_device *tc_de
  * Mode and streaming
  */
 
+/*
+ * Called by tegracam before every stream start. Puts the sensor in standby
+ * and rewrites every register this driver depends on (the init table,
+ * window, clocking, GAINDLY, black-level servo off, trigger and strobe off),
+ * because registers survive power "off" and driver reloads. Then replays
+ * the current frame rate, exposure and gain controls, and clears any group
+ * hold left from a previous stream. Only the 1456x1088 mode exists.
+ */
 static int imx296_set_mode(struct tegracam_device *tc_dev)
 {
 	struct imx296 *priv = tegracam_get_privdata(tc_dev);
@@ -484,6 +531,10 @@ static int imx296_set_mode(struct tegracam_device *tc_dev)
 	return imx296_set_gain(tc_dev, gain);
 }
 
+/*
+ * Leave standby, wait 2-5 ms (the same wait as mainline), then start the
+ * master sequence (XMSTA = 0): frames follow.
+ */
 static int imx296_start_streaming(struct tegracam_device *tc_dev)
 {
 	struct camera_common_data *s_data = tc_dev->s_data;
@@ -495,6 +546,7 @@ static int imx296_start_streaming(struct tegracam_device *tc_dev)
 	return err;
 }
 
+/* Stop the master sequence, then enter standby (the idle state). */
 static int imx296_stop_streaming(struct tegracam_device *tc_dev)
 {
 	struct camera_common_data *s_data = tc_dev->s_data;
@@ -559,10 +611,10 @@ static int imx296_identify(struct imx296 *priv)
 				 info & IMX296_SENSOR_INFO_MONO ? "LL" : "LQ",
 				 info);
 		else
-			dev_info(dev, "found IMX296%s (SENSOR_INFO 0x%04x, %d.%d C)\n",
+			dev_info(dev, "found IMX296%s (SENSOR_INFO 0x%04x, %s%d.%d C)\n",
 				 info & IMX296_SENSOR_INFO_MONO ? "LL" : "LQ",
-				 info, temp_mc / 1000,
-				 abs(temp_mc / 100) % 10);
+				 info, temp_mc < 0 ? "-" : "",
+				 abs(temp_mc) / 1000, (abs(temp_mc) / 100) % 10);
 	}
 
 	{

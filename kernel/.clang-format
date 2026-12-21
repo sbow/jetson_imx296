@@ -1,0 +1,13 @@
+# Kernel code: Linux kernel style (tabs, 80 columns). checkpatch is the
+# authority; this only keeps editors from reformatting to the C++ style.
+BasedOnStyle: LLVM
+UseTab: Always
+IndentWidth: 8
+TabWidth: 8
+ContinuationIndentWidth: 8
+ColumnLimit: 80
+BreakBeforeBraces: Linux
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+IndentCaseLabels: false
+SortIncludes: Never

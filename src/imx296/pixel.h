@@ -8,9 +8,10 @@
 ///
 ///     word = (v << 6) | (v >> 4)        v = word >> 6   (0..1023)
 ///
-/// (verified on every pixel of frames from both cameras; README "Bring-up on
-/// hardware"). Because of the bit replication the word is also a correctly
-/// scaled 16-bit image: 0 -> 0 and 1023 -> 65535. Consumers that only need
+/// (verified on every pixel of frames from both cameras; docs/learnings.md
+/// "Bring-up on hardware"). Because of the bit replication the word is
+/// also a correctly scaled 16-bit image: 0 -> 0 and 1023 -> 65535.
+/// Consumers that only need
 /// brightness can use the word as is, or as word / 65535.0f.
 ///
 /// Frames are handed out raw. Conversion is optional and belongs in the first
@@ -57,8 +58,13 @@ void ToGray8(const void* src, int width, int height, size_t src_stride_bytes,
 size_t CountLayoutViolations(const void* src, int width, int height,
                              size_t src_stride_bytes);
 
-/// Writes a binary PGM. @p maxval 255 for 8-bit data, or up to 65535 for
-/// 16-bit (written big-endian, as PGM requires). Returns false on I/O error.
+/// Writes a binary PGM of @p width x @p height pixels, rows @p stride_bytes
+/// apart in @p data. @p maxval (1..65535) goes into the header and selects
+/// the input type: below 256, @p data is uint8_t samples; otherwise it is
+/// uint16_t samples in host byte order, written big-endian as PGM requires.
+/// Samples are written as they are and must not exceed @p maxval: pass VI
+/// words with 65535 (they are scaled 16-bit values), or UnpackRaw10()
+/// output with 1023. Returns false if the file cannot be opened or written.
 bool WritePgm(const char* path, const void* data, int width, int height,
               size_t stride_bytes, int maxval);
 

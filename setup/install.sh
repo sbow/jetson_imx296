@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+#
 # Install (or remove) the IMX296 kernel module and device-tree overlay, and
 # add a separate extlinux boot entry "imx296" that applies the overlay.
 # The stock "primary" entry is never modified, so it stays a working fallback:
@@ -8,6 +10,7 @@
 #   sudo setup/install.sh --default     # install and boot "imx296" by default (recommended)
 #   sudo setup/install.sh               # install; "primary" stays the default
 #   sudo setup/install.sh --remove      # undo everything, "primary" default
+#   setup/install.sh --help             # this text
 #
 # The module is built and installed with DKMS (apt install dkms), and
 # nv_imx296-dkms.service rebuilds it at boot after kernel or JetPack updates.
@@ -43,7 +46,7 @@ for arg in "$@"; do
 	--remove) mode=remove ;;
 	--default) make_default=1 ;;
 	--no-dkms) use_dkms=0 ;;
-	-h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+	-h|--help) sed -n '4,20p' "$0"; exit 0 ;;
 	*) echo "unknown option: $arg" >&2; exit 2 ;;
 	esac
 done
@@ -76,7 +79,8 @@ remove_dkms() {
 		echo "removed $unit"
 	fi
 	rm -f "$sync_dst"
-	if command -v dkms >/dev/null && dkms status -m "$dkms_name" 2>/dev/null | grep -q .; then
+	# No `| grep -q`: under pipefail an early grep exit can fail with SIGPIPE.
+	if command -v dkms >/dev/null && [ -n "$(dkms status -m "$dkms_name" 2>/dev/null)" ]; then
 		for v in $(dkms status -m "$dkms_name" | sed -n 's|^[^/]*/\([^,:]*\).*|\1|p' | sort -u); do
 			dkms remove -m "$dkms_name" -v "$v" --all >/dev/null && echo "removed DKMS $dkms_name/$v"
 		done
