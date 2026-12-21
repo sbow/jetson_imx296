@@ -59,7 +59,7 @@ Every value is tagged verified, observed, upstream or open.
 | Exposure-to-host latency (LED stimulus) | planned | |
 | Exposure and gain response, control latency | measured: exposure linear (residual 0.24 counts), gain within 0.1 dB to 30 dB, new settings land 2-3 frames after the write, gain and exposure on the same frame | `imx296_expgain`, `ctest -L hw` |
 | Black level | measured (lens capped); driver now holds black at 59.4-60.7 counts from 0 to 45 dB (servo off, BLKLEVEL follows the gain); one frame off per gain change; cold-start dependence not measured (warm-up takes about a minute; non-goal) | `imx296_dark`, `--driver-check` |
-| Exposure offset | open: 6.9 / 11.0 us from the 12 dB fits, not mainline's 14.26 us; needs a lit rerun with the servo off | `imx296_expgain` |
+| Exposure offset | estimated: about 9.5 / 12 us (CAM0 / CAM1, +-1-2 us) from the 24 dB fits, below mainline's 14.26 us; open: needs black measured in the same session | `imx296_expgain` |
 | Dark noise, DSNU, dark current, hot pixels | measured: read noise 0.43 counts at 0 dB, 0.163-0.171 counts x gain from 24 dB (about half of it row-correlated); DSNU 0.05 x gain; dark current < 1 count/s; ~20 offset-defect pixels | `imx296_dark` |
 | Photon transfer (conversion gain, full well, PRNU) | planned: needs a uniform lit target | |
 
@@ -537,8 +537,34 @@ model's `[exposure]`, `[gain]`, `[black_level]` and `[control_latency]`.
   **[observed 2026-12-20]** The dark frames (below) settle the black
   level: with the servo on it is 59.90 / 59.88 at 0 dB and 59.84 / 59.86
   at 12 dB (steady there). The 0 dB fits are too imprecise for the offset
-  (+-16 us); the 12 dB fits give 6.9 / 11.0 us. **[open]** Rerun on a lit
-  scene with the servo off, where black is known to 0.05 counts.
+  (+-16 us); the 12 dB fits give 6.9 / 11.0 us.
+- **[observed 2026-12-20] Rerun with the servo-off driver: the offset is
+  about 9.5 us (CAM0) and 12 us (CAM1), still not pinned.** Same scene and
+  settings, after a fresh boot, lens uncapped (report
+  [`expgain_servo_off_2026-12-20.toml`](data/imx296/reports/expgain_servo_off_2026-12-20.toml)).
+  The tool's own three-gain fit gives black 59.67 counts and t0 11.7 / 13.3
+  us. Using instead the black the dark frames predict for the driver's
+  per-gain BLKLEVEL (59.78 / 59.86 / 60.19 at 0 / 12 / 24 dB on CAM0,
+  59.79 / 59.89 / 60.28 on CAM1) gives t0 per gain:
+
+  | Camera | 0 dB | 12 dB | 24 dB |
+  |---|---|---|---|
+  | CAM0 | 6.3 us | 7.8 us | 9.5 us |
+  | CAM1 | 9.7 us | 11.4 us | 12.1 us |
+
+  The result is very sensitive to black: an error of 0.1 counts moves t0
+  by about 7 us at 0 dB, 1.7 us at 12 dB and 0.44 us at 24 dB. The 24 dB
+  values are the best estimate (+-1-2 us, given the BLKLEVEL rounding and
+  the temperature difference from the dark run). The rise with gain
+  suggests the predicted black is slightly low. Both cameras are below
+  mainline's 14.26 us, and they differ by about 2.5 us. **[open]** Measure
+  black in the same session at 24-30 dB on a dim scene (capture lit, cap
+  the lens, capture dark) to pin it to below 1 us.
+- **[verified 2026-12-20] Rerun with the servo-off driver, other results
+  unchanged.** Exposure linear (residual sd 0.02-0.23 counts); 3 dB gain
+  steps within +-0.06 dB of the setting up to 30 dB on both cameras (and to
+  48 dB on CAM0, though marked clipped from 33 dB); 0.1 dB steps within
+  0.02 dB; 0 dropped frames and 0 VI errors over 14,048 frames.
 - **[verified 2026-12-20] Gain matches the setting in 0.1 dB steps.** The
   slope between two exposures (black cancels) compared at the same line
   pair: 3 dB steps chained from 0 stay within +-0.1 dB of the setting up to
@@ -574,7 +600,11 @@ model's `[exposure]`, `[gain]`, `[black_level]` and `[control_latency]`.
   driver implements tegracam's group hold (`group_hold` control; REGHOLD
   held across all writes) and uses GAINDLY 0x09; `SetControls` wraps
   several fields in the hold. Result: 0 of 24 trials off by more than 0.1%
-  on either camera. `ctest -L hw` now checks it. tegracam adds the
+  on either camera. `ctest -L hw` now checks it. **[verified 2026-12-20]**
+  Re-checked with the servo-off driver after a fresh boot, lens uncapped:
+  `ctest -L hw` passes on both cameras, worst frame 0.7% (CAM0) and 0.5%
+  (CAM1) off for +6 dB with exposure halved. (With the lens capped the scene
+  is too dark for this check.) tegracam adds the
   `GROUP_HOLD` control by itself: listing it in the driver's control list
   fails the probe with -22 ("enabled in framework by default").
 - **[verified 2026-12-20]** `MIPIC_AREA3W`, `0x30af` and the black-line

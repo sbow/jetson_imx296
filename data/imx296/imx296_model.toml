@@ -32,7 +32,9 @@ hmax = 1100
 line_us = 14.8148
 vblank_min_lines = 30
 max_fps_full_frame = 60.3757  # VMAX 1118
-exposure_offset_us = 14.26    # added to (VMAX - SHS1) lines; [open]: 12 dB fits with the dark black give 6.9 / 11.0 us (CAM0 / CAM1)
+exposure_offset_us = 14.26    # added to (VMAX - SHS1) lines (mainline); measured lower, see exposure_offset_measured_us
+exposure_offset_measured_us = { cam0 = 9.5, cam1 = 12.1, uncertainty = 2.0 }   # [observed] 24 dB fit, servo-off driver, dark-frame black;
+                              # 2026-12-20 rerun (reports/expgain_servo_off_2026-12-20.toml); [open]: same-session black to pin below 1 us
 
 [gain]
 status = "verified"           # imx296_expgain, 2026-12-20, both cameras
@@ -48,6 +50,7 @@ status = "verified"           # imx296_expgain, 2026-12-20
 linear = true                 # 1..768 lines at 0/12/24 dB: residual sd 0.05-0.24 counts
 min_request_us = 29           # 1 line + 14.26 us; gives a proportional exposure
 fit_worst_rel_error = 0.03    # at a few lines
+rerun_servo_off = "2026-12-20: unchanged, residual sd 0.02-0.23 counts, 0 drops over 14048 frames"
 
 [black_level]
 status = "verified"           # imx296_dark, lens capped, both cameras, 2026-12-20, sensor 48-49 C
