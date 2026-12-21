@@ -38,6 +38,7 @@ method; it is kept up to date with every change.
     build/imx296_pair --seconds 120 # drift and offset between the two cameras
     build/imx296_steer --lock --seconds 60   # phase-lock the two cameras (within ~one line, 14.8 us)
     build/imx296_expgain --report expgain.toml   # exposure, gain, control latency (still, lit scene; ~10 min)
+    build/imx296_dark --report dark.toml         # black level, noise, dark current, hot pixels (lens capped; ~12 min)
     ctest --test-dir build -L hw --output-on-failure # hardware smoke test, both cameras
 
 Read [`docs/install.md`](docs/install.md) before installing: it explains each
@@ -57,8 +58,10 @@ Every value is tagged verified, observed, upstream or open.
 | Latency under host load | first numbers: p99 16.4 ms idle, 19-22 ms loaded | `imx296_stream --load` |
 | Exposure-to-host latency (LED stimulus) | planned | |
 | Exposure and gain response, control latency | measured: exposure linear (residual 0.24 counts), gain within 0.1 dB to 30 dB, new settings land 2-3 frames after the write, gain and exposure on the same frame | `imx296_expgain`, `ctest -L hw` |
-| Black level, exposure offset | first numbers (59.8-59.9 counts); exact values need dark frames | `imx296_expgain` |
-| Sensor noise (dark noise, photon transfer) | planned | |
+| Black level | measured (lens capped); driver now holds black at 59.4-60.7 counts from 0 to 45 dB (servo off, BLKLEVEL follows the gain); one frame off per gain change; cold-start temperature check open | `imx296_dark`, `--driver-check` |
+| Exposure offset | open: 6.9 / 11.0 us from the 12 dB fits, not mainline's 14.26 us; needs a lit rerun with the servo off | `imx296_expgain` |
+| Dark noise, DSNU, dark current, hot pixels | measured: read noise 0.43 counts at 0 dB, 0.163-0.171 counts x gain from 24 dB (about half of it row-correlated); DSNU 0.05 x gain; dark current < 1 count/s; ~20 offset-defect pixels | `imx296_dark` |
+| Photon transfer (conversion gain, full well, PRNU) | planned: needs a uniform lit target | |
 
 ## Driver API
 
@@ -101,12 +104,16 @@ cam->StopStreaming();   // cam->stats(): frames, dropped, missed, error_frames, 
   "Exposure, gain and control timing"). `SetControls` with several fields
   writes them inside the driver's group hold, so they land on the same
   frame; separate `SetControl` calls can land a frame apart.
+- **Black level** is 60 counts (59.4-60.7) at every gain up to 45 dB: the
+  driver turns the sensor's black-level servo off and raises BLKLEVEL with
+  the gain. On the frame before a gain change lands, black is off by the
+  change in compensation (under 1 count for small steps; see "Dark frames").
 - **Health**: `dropped` (sequence gaps), `missed` (frames VI skipped without
   a sequence gap, found from timestamp gaps), `error_frames` (flagged by VI,
   never delivered) and `stalls`.
 
-`kernel/imx296_timing.h` holds the timing, exposure, gain and temperature
-arithmetic; `tests/imx296_timing_test.cc` checks it.
+`kernel/imx296_timing.h` holds the timing, exposure, gain, black-level
+compensation and temperature arithmetic; `tests/imx296_timing_test.cc` checks it.
 
 - **Two cameras** (`pair.h`): `FramePairer` matches the two cameras'
   frames by timestamp online (use `Frame::counter_ns`); `UnwrapOffsets`
@@ -123,7 +130,11 @@ cameras, start offsets over `--restarts`, `--csv`, `--report`),
 `imx296_steer` (`--probe`: response to a one-frame VMAX change; `--lock`:
 phase-lock the two cameras), `imx296_expgain` (exposure linearity, gain
 steps, black level and which frame a control change lands on; `--report`,
-`--csv`, `--latency-only`, `--verbose`). Tests:
+`--csv`, `--latency-only`, `--verbose`), `imx296_dark` (lens capped:
+black level per gain with the auto servo on and off, temporal noise and its
+row part, DSNU, dark current, hot pixels; `--report`, `--csv`,
+`--verbose` lists the worst pixels; `--driver-check`: the driver's black
+level per gain and on gain steps). Tests:
 `imx296_pixel_test`, `imx296_discovery_test` and `imx296_pair_test` (no
 hardware), `imx296_hw_test` (`ctest -L hw`; skips when no camera is
 present).
@@ -141,7 +152,8 @@ present).
 | `setup/install.sh` | Installs the module and overlay, adds or removes the `imx296` boot entry |
 | `tools/imx296_i2c_probe.sh` | Userspace I2C probe of both ports (no driver) |
 | `tools/imx296_capture_debug.sh` | Capture with NVIDIA's RTCPU/VI trace on, saved with `dmesg` (root) |
-| `tools/imx296_info.cc`, `tools/imx296_stream.cc`, `tools/imx296_pair.cc`, `tools/imx296_steer.cc`, `tools/imx296_expgain.cc` | Camera and control listing; streaming measurements; two-camera timing; phase steering and lock; exposure, gain and control latency |
+| `tools/imx296_info.cc`, `tools/imx296_stream.cc`, `tools/imx296_pair.cc`, `tools/imx296_steer.cc`, `tools/imx296_expgain.cc`, `tools/imx296_dark.cc` | Camera and control listing; streaming measurements; two-camera timing; phase steering and lock; exposure, gain and control latency; dark frames |
+| `tools/sensor_i2c.h` | Sensor register reads and writes over `/dev/i2c-N` while streaming, for registers the driver has no control for |
 | `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
 | `tests/` | Unit tests and the CUDA-free invariant check (`ctest -LE hw`); hardware smoke test (`ctest -L hw`) |
 | `data/imx296/` | Measured device model; `registers/` power-on register dumps; `reports/` tool reports behind it |
@@ -471,9 +483,11 @@ follows mainline [R1] on each point, so each was checked here:
   measured BLKLEVELAUTO (on in mainline and in our driver) swinging
   +-1.5 counts at 7-9 Hz at low gain and +-35 counts at 38-44 Hz at 30 dB,
   with capped-lens dark frames and a mid-stream on/off A/B, and turned it
-  off (cost: no compensation of slow thermal drift). **[open]** Repeat the
-  A/B on our mono sensors with the lens capped, as part of the dark-frame
-  work, before changing the driver.
+  off (cost: no compensation of slow thermal drift). **[verified
+  2026-12-20]** Repeated here (see "Dark frames" below): no fast
+  oscillation, but the servo wanders slowly by 1-10 counts peak-to-peak
+  above 24 dB, while with it off the black level is steady and predictable.
+  The driver now turns it off and compensates BLKLEVEL per gain.
 - **[upstream 2026-12-20] GAINDLY.** Our driver used mainline's 0x08 (gain
   applies immediately); the RPi production driver and R23 use 0x09 (gain
   latched one frame later, with exposure). **[verified 2026-12-20]** 0x08
@@ -520,7 +534,11 @@ model's `[exposure]`, `[gain]`, `[black_level]` and `[control_latency]`.
   gains gives black 59.8 / 59.9 counts and an extra exposure of 6 / 10 us
   (CAM0 / CAM1), not the 14.26 us mainline uses [R1]. The two cameras
   disagree, and a black level that moves with gain would look the same.
-  **[open]** Settle with capped-lens dark frames per gain.
+  **[observed 2026-12-20]** The dark frames (below) settle the black
+  level: with the servo on it is 59.90 / 59.88 at 0 dB and 59.84 / 59.86
+  at 12 dB (steady there). The 0 dB fits are too imprecise for the offset
+  (+-16 us); the 12 dB fits give 6.9 / 11.0 us. **[open]** Rerun on a lit
+  scene with the servo off, where black is known to 0.05 counts.
 - **[verified 2026-12-20] Gain matches the setting in 0.1 dB steps.** The
   slope between two exposures (black cancels) compared at the same line
   pair: 3 dB steps chained from 0 stay within +-0.1 dB of the setting up to
@@ -561,6 +579,100 @@ model's `[exposure]`, `[gain]`, `[black_level]` and `[control_latency]`.
   fails the probe with -22 ("enabled in framework by default").
 - **[verified 2026-12-20]** `MIPIC_AREA3W`, `0x30af` and the black-line
   question: see the R23/R25 review above.
+
+### Dark frames (`imx296_dark`)
+Both cameras, 2026-12-20, lens capped, sensors at 48-49 C after an hour of
+streaming, 60 fps, minimum exposure (1 line) unless stated, 64 full-frame
+images per point. Statistics are over all 1456 x 1088 pixels. Report:
+[`data/imx296/reports/dark_2026-12-20.toml`](data/imx296/reports/dark_2026-12-20.toml);
+values in the model's `[black_level]`, `[noise]` and `[dark_current]`.
+BLKLEVEL and BLKLEVELAUTO were written over `/dev/i2c-N` while streaming,
+then restored; the driver also rewrites them at every stream start.
+- **[verified 2026-12-20] The cap is light-tight.** At 24 dB, 16 ms reads
+  0.17-0.21 counts above 1 line, all of it dark current.
+- **[verified 2026-12-20] BLKLEVEL (0x3254) sets black one-to-one.** At 0
+  dB, 0x3c, 0x80 and 0x100 read 59.90, 127.90 and 255.90 (always 0.10
+  low). The tool uses 0x100 to measure high-gain noise without clipping at 0.
+- **[verified 2026-12-20] With the auto black-level servo off, black falls
+  with gain, predictably.** BLKLEVELAUTO 0xf0: black = 59.79 - 0.307 x (G
+  - 1), with G the linear gain (10^(dB/20)): 59.9 at 0 dB, 58.9 at 12,
+  55.2 at 24, 50.4 at 30, 40.9 at 36, -16.5 (below the set level) at 48 dB.
+  The two cameras agree within 0.3 counts. The fit residual is below 0.05
+  counts up to 33 dB and below 1 count to 48 dB. It is an offset of -0.3
+  counts before the amplifier, amplified with the gain. In 10 s the frame
+  mean moves only 0.04 counts sd at 24 dB and 0.28 at 48 dB. **[open]**
+  Temperature: everything here was at 48-49 C (see the cold-start item
+  below).
+- **[verified 2026-12-20] With the servo on (mainline's setting and the
+  driver's until 2026-12-20, BLKLEVELAUTO 0x01), black stays near 60 but
+  wanders.** Up to 6 dB the
+  servo makes no difference. From 24 dB the frame mean wanders slowly: sd
+  0.17-0.43 counts at 24 dB, 0.36-1.1 at 36 dB, 1.2-1.8 at 48 dB; 5-10
+  counts peak-to-peak in 10 s at 48 dB. Its strongest component is at the
+  0.1-0.2 Hz resolution limit of a 10 s series, so it is slower than that.
+  It also under-corrects at high gain: 64-frame means at 42-48 dB ranged
+  from 13 to 62 counts. This is not the fast +-35 count oscillation R23
+  reports at 30 dB, but it is the same servo misbehaving.
+- **[verified 2026-12-20] Driver change: servo off, BLKLEVEL follows the
+  gain.** `nv_imx296` now writes BLKLEVELAUTO 0xf0 at stream start, and
+  with every gain it writes BLKLEVEL = 60 + round(0.307 x (G - 1))
+  (`imx296_blklevel_for_gain` in `kernel/imx296_timing.h`, unit-tested):
+  60 at 0 dB, 65 at 24, 79 at 36, 137 at 48 dB. It is written under
+  REGHOLD with the gain. Checked with controls only (`imx296_dark
+  --driver-check`, report
+  [`dark_driver_2026-12-20.toml`](data/imx296/reports/dark_driver_2026-12-20.toml)):
+  the median black is 59.4-60.7 counts at every gain from 0 to 45 dB on
+  both cameras, and 61.9 / 63.5 (CAM0 / CAM1) at 48 dB, where the linear
+  formula slightly under-compensates.
+  - **Known effect: one frame per gain change.** BLKLEVEL takes effect one
+    frame before the gain, because GAINDLY 0x09 delays the gain to match the
+    exposure and BLKLEVEL has no such delay. That frame's black is off by
+    the change in compensation, 0.307 x (G_new - G_old) counts: under 1
+    count for 0.1 dB steps, about 0.3 per dB at 24 dB, 1.2 at 30 dB, 4.7
+    at 42 dB and 8.4 from 47 to 48 dB. A 0 -> 48 dB jump gives one frame at
+    137 counts instead of 60; 48 -> 0 dB gives one at about 10.
+    Writing BLKLEVEL a frame later from the driver would sit on the same
+    latch edge that frame callbacks write at (about 16.5 ms after frame
+    start), so it was not tried. **[open]** Flag that frame in the library.
+  - **[open] Cold-start temperature check.** Everything above was measured
+    at 48-49 C after an hour of streaming. Repeat `imx296_dark` (servo-off
+    sweep) and `--driver-check` from a cold start (sensor near room
+    temperature, ~26 C at probe) to see whether the -0.307 x (G - 1)
+    offset, and so the compensation, depends on temperature.
+- **[verified 2026-12-20] Read noise.** Temporal sd per pixel: 0.43-0.45
+  counts at 0 dB (near the 0.29 quantization floor), 0.9 at 12 dB, 2.6-2.7
+  at 24 dB, 10.3-10.8 at 36 dB, 41-43 at 48 dB. From 24 dB it is a constant
+  0.163 (CAM0) and 0.171 (CAM1) counts times the gain. Converting it to
+  electrons needs the conversion gain from a photon transfer curve
+  **[open]**.
+- **[verified 2026-12-20] About half the temporal noise is row noise.**
+  Row means about the frame mean move with sd 0.47-0.57 of the remaining
+  per-pixel noise at high gain (0.17 at 0 dB): horizontal banding that
+  changes every frame, which averaging along a row does not reduce.
+  **[open]** Whether the sensor can output its optical-black pixels as a
+  per-frame row reference.
+- **[verified 2026-12-20] Fixed pattern is small.** DSNU (spatial sd of
+  the 64-frame average, its temporal noise removed) is 0.07-0.09 counts at
+  0 dB and 0.045-0.05 counts times the gain at high gain. The row and column
+  fixed patterns are 0.008 and 0.004 times the gain.
+- **[observed 2026-12-20] Dark current is negligible at video exposures.**
+  0.73-0.91 counts/s at 0 dB (frame mean), so 0.016 counts at 16 ms.
+  Measured with the servo off, at 1 line to 195 ms (5 fps beyond 16 ms).
+- **[observed 2026-12-20] Hot pixels.** Thresholds are referred to 0 dB
+  (excess over the median divided by the gain) and must exceed 6 sd of the
+  average's noise.
+  - At 1 line: 20 / 13 pixels over 2 counts, 7 / 8 over 5, 0 / 1 over 20
+    (CAM0 / CAM1). These are offset defects, not dark current: they do not
+    grow with exposure and scale with gain. Worst: CAM0 (1264, 567) +17.5
+    counts; CAM1 (1394, 1014) +68, which saturates from about 24 dB.
+  - At 195 ms: about 1000 over 2 counts, 140 over 5, 17 over 20 per camera.
+    Worst dark-current pixels: CAM0 (309, 506) about 530 counts/s; CAM1
+    (910, 126) about 2000 counts/s at 0 dB.
+  - A defect map for correction is a later step.
+- **[observed 2026-12-20]** Going from 5 fps back to 60 fps, the library
+  reports about 11 "missed" frames per change. These are timestamp gaps
+  during the frame-rate change, not lost frames (0 sequence gaps, 0 VI
+  errors).
 
 ### I2C, from userspace without a driver
 - **[verified 2026-12-20]** The sensor answers at `0x1a` with no driver and no

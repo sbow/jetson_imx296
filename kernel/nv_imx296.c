@@ -28,6 +28,8 @@
  *
  * Controls (tegracam units):
  *  - gain:       tenths of a dB, 0..480 (gain_factor 10), the register code.
+ *                (also sets BLKLEVEL: the black-level servo is off and
+ *                black is held at 60 by imx296_blklevel_for_gain)
  *  - exposure:   microseconds, rounded to whole lines of 14.815 us, plus the
  *                sensor's fixed 14.26 us; clamped to the frame time.
  *  - frame rate: micro-fps; sets VMAX, keeps the exposure in microseconds.
@@ -66,6 +68,7 @@
 #define IMX296_TMDOUT			0x301e	/* 16-bit, 10 bits used */
 #define IMX296_BLKLEVELAUTO		0x3022
 #define IMX296_BLKLEVELAUTO_ON		0x01
+#define IMX296_BLKLEVELAUTO_OFF		0xf0
 #define IMX296_CTRLTOUT			0x3026
 #define IMX296_CTRLTRIG			0x3029
 #define IMX296_PULSE1			0x306d
@@ -245,12 +248,31 @@ static int imx296_set_group_hold(struct tegracam_device *tc_dev, bool val)
 	return err;
 }
 
+/*
+ * Gain, and with it BLKLEVEL: the black-level servo is off (see set_mode),
+ * so BLKLEVEL is raised with gain to hold black at 60 counts
+ * (imx296_blklevel_for_gain). Both are written under REGHOLD so that they
+ * are latched together.
+ */
 static int imx296_set_gain(struct tegracam_device *tc_dev, s64 val)
 {
+	struct imx296 *priv = tegracam_get_privdata(tc_dev);
 	struct camera_common_data *s_data = tc_dev->s_data;
 	int err = 0;
 
+	if (!priv->group_hold)
+		imx296_write(s_data, IMX296_CTRL08, 1, IMX296_CTRL08_REGHOLD,
+			     &err);
 	imx296_write(s_data, IMX296_GAIN, 2, imx296_gain_code((s32)val), &err);
+	imx296_write(s_data, IMX296_BLKLEVEL, 2,
+		     imx296_blklevel_for_gain((s32)val), &err);
+	if (!priv->group_hold) {
+		int err2 = 0;
+
+		imx296_write(s_data, IMX296_CTRL08, 1, 0, &err2);
+		if (!err)
+			err = err2;
+	}
 	return err;
 }
 
@@ -422,8 +444,14 @@ static int imx296_set_mode(struct tegracam_device *tc_dev)
 	 * imx296_expgain: NONE lands one frame before the exposure change.
 	 */
 	imx296_write(s_data, IMX296_GAINDLY, 1, IMX296_GAINDLY_1FRAME, &err);
-	imx296_write(s_data, IMX296_BLKLEVEL, 2, 0x03c, &err);
-	imx296_write(s_data, IMX296_BLKLEVELAUTO, 1, IMX296_BLKLEVELAUTO_ON,
+	/*
+	 * Black-level servo off (mainline and the RPi driver leave it on). On
+	 * our sensors it wanders by 1-10 counts above 24 dB and under-corrects
+	 * at high gain; off, black falls with gain predictably, and set_gain
+	 * compensates through BLKLEVEL (imx296_dark, 2026-12-20; R23 also
+	 * turns it off). BLKLEVEL itself is written by set_gain below.
+	 */
+	imx296_write(s_data, IMX296_BLKLEVELAUTO, 1, IMX296_BLKLEVELAUTO_OFF,
 		     &err);
 	imx296_write(s_data, IMX296_PGCTRL, 1, IMX296_PGCTRL_CLKEN, &err);
 

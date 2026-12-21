@@ -32,7 +32,7 @@ hmax = 1100
 line_us = 14.8148
 vblank_min_lines = 30
 max_fps_full_frame = 60.3757  # VMAX 1118
-exposure_offset_us = 14.26    # added to (VMAX - SHS1) lines; not confirmed, see [black_level]
+exposure_offset_us = 14.26    # added to (VMAX - SHS1) lines; [open]: 12 dB fits with the dark black give 6.9 / 11.0 us (CAM0 / CAM1)
 
 [gain]
 status = "verified"           # imx296_expgain, 2026-12-20, both cameras
@@ -50,11 +50,47 @@ min_request_us = 29           # 1 line + 14.26 us; gives a proportional exposure
 fit_worst_rel_error = 0.03    # at a few lines
 
 [black_level]
-status = "observed"           # light on: intercept fit over gains, not dark frames
-counts = [59.80, 59.90]       # CAM0, CAM1 (BLKLEVEL 60, BLKLEVELAUTO on)
-extra_exposure_us = [6.0, 9.7]   # zero-line intercept excess; mainline uses 14.26 [open]
-noise_counts_at_48db = [40, 57]  # temporal sd near black: 1-8% of pixels clip at 0
-open = "dark frames per gain to separate black level from exposure offset; BLKLEVELAUTO A/B"
+status = "verified"           # imx296_dark, lens capped, both cameras, 2026-12-20, sensor 48-49 C
+blklevel_register = 0x3c      # mainline value (the driver now varies it with gain); counts = register - 0.10 at 0 dB (0x3c/0x80/0x100 -> 59.90/127.90/255.90)
+# BLKLEVELAUTO off (0xf0): black falls with linear gain G = 10^(dB/20), identical on both cameras:
+#   black = 59.79 - 0.307 * (G - 1)  (CAM0 59.781 - 0.3095, CAM1 59.792 - 0.3039; residual < 0.05 to 33 dB, < 1 count to 48 dB)
+counts_auto_off = { db0 = 59.89, db12 = 58.86, db24 = 55.24, db30 = 50.44, db36 = 40.9, db42 = 21.9, db48 = -16.5 }
+frame_sd_auto_off = { db24 = 0.04, db36 = 0.15, db48 = 0.28 }  # frame mean over 10 s: steady
+# BLKLEVELAUTO on (0x01, the driver's setting): pulled back towards 60, but the servo wanders slowly
+# (strongest component at the 0.1-0.2 Hz limit of a 10 s series), and the correction is incomplete at high gain
+auto_on_frame_sd = { db0 = 0.003, db12 = 0.01, db24 = [0.17, 0.43], db30 = [0.44, 0.50], db36 = [0.36, 1.10], db48 = [1.15, 1.84] }
+auto_on_pp_10s = { db24 = 1.2, db30 = [1.4, 2.4], db36 = [1.5, 5.4], db48 = [5.4, 9.6] }
+auto_on_worst_64_frame_mean = 13.0   # CAM1 at 45 dB in one sweep point (servo far off)
+auto_no_effect_up_to_db = 6   # at 0-6 dB on and off give the same black
+offset_is_pre_gain = true     # -0.307 counts referred to 0 dB, amplified with the gain
+temperature_dependence = "open"   # all at 48-49 C: repeat imx296_dark and --driver-check from a cold start
+# Driver since 2026-12-20: servo off (0xf0), BLKLEVEL = 60 + round(0.307 * (G - 1)) written with each gain
+driver_mode = "servo off, gain-compensated BLKLEVEL"   # imx296_dark --driver-check, both cameras
+driver_blklevel = { db0 = 60, db24 = 65, db36 = 79, db48 = 137 }
+driver_black_median = { db0_to_45 = [59.4, 60.7], db48 = [61.9, 63.5] }   # CAM0..CAM1 range; 48 dB slightly under-compensated
+driver_transient_frames_per_gain_change = 1   # BLKLEVEL lands one frame before the gain (GAINDLY 0x09)
+driver_transient_counts = "0.307 * (G_new - G_old): <1 for 0.1 dB steps; 0 -> 48 dB: 137, 48 -> 0 dB: ~10"
+
+[noise]
+status = "verified"           # imx296_dark, 64 frames per point, servo off, BLKLEVEL 0x100 where 0x3c clips
+# counts are 10-bit; "input" = divided by the linear gain (counts at 0 dB)
+temporal_counts = { db0 = [0.43, 0.45], db12 = [0.89, 0.91], db24 = [2.59, 2.72], db36 = [10.3, 10.8], db48 = [41.0, 43.0] }
+temporal_input_high_gain = [0.163, 0.171]   # CAM0, CAM1, flat from 24 to 48 dB: read noise referred to 0 dB
+row_to_pixel_ratio_high_gain = [0.47, 0.57] # temporal row noise (row mean about frame mean) / remaining pixel noise
+dsnu_input = [0.045, 0.050]   # spatial sd of the 64-frame average / G, at 30-48 dB; 0.07-0.09 counts at 0 dB
+fpn_row_input = 0.008         # row fixed pattern / G
+fpn_col_input = 0.004
+clip_at_0_from_db = 33        # with black 60 and servo on; servo off, black falls and clipping starts ~36 dB
+electrons = "open"            # needs a photon transfer curve (lit, uniform target) for the conversion gain
+
+[dark_current]
+status = "observed"           # servo off, 0-195 ms (5 fps for 100/195 ms), sensor 48-49 C
+mean_counts_per_s_at_0db = [0.73, 0.91]   # frame mean; negligible at video exposures (0.016 counts at 16 ms)
+hot_pixels_1line = { over_2_counts = [20, 13], over_5 = [7, 8], over_20 = [0, 1] }   # CAM0, CAM1, at 0 dB: offset (not exposure) defects
+hot_pixels_195ms = { over_2_counts = [1056, 922], over_5 = [141, 145], over_20 = [17, 18] }
+worst_offset_pixel = { CAM0 = [1264, 567, 17.5], CAM1 = [1394, 1014, 68.0] }   # x, y, counts over median at 0 dB, 1 line
+worst_dark_current_pixel = { CAM0 = [309, 506, 530], CAM1 = [910, 126, 2000] }  # x, y, counts/s at 0 dB
+light_leak_check_24db_16ms = [0.21, 0.17]   # counts over 1 line with the cap on: dark current alone
 
 [control_latency]
 status = "verified"           # imx296_expgain --latency, 2026-12-20, 57 fps, both cameras
@@ -83,7 +119,7 @@ status = "verified"           # 2026-12-20, both cameras, R39.2.2 VI
 v4l2_fourcc = "RG10"          # NVIDIA's framework has no mono format; the data is mono
 embedded_lines = 2            # overlay embedded_metadata_height; with 0 VI discards every frame
 word_layout = "(v << 6) | (v >> 4)"   # 16-bit LE, v = word >> 6 (0..1023)
-black_level_raw10 = 60        # BLKLEVEL 0x3c
+black_level_raw10 = 60        # held by the driver at every gain (59.4-60.7 to 45 dB; see [black_level])
 stride_bytes = 2944           # preferred_stride; the default 2912 loses 16 px of every odd row
 timestamp = "start of frame, system counter (CNTVCT, from SoC power-on), not CLOCK_MONOTONIC"
 dequeue_latency_ms_p50 = 16.4 # timestamp to dequeue: one readout (16.1 ms) + ~0.3 ms

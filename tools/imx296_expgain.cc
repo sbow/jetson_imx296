@@ -32,11 +32,6 @@
 /// Means are over a 4x4-subsampled mask of pixels that stay below 900 at
 /// the brightest setting used.
 
-#include <fcntl.h>
-#include <linux/i2c-dev.h>
-#include <sys/ioctl.h>
-#include <unistd.h>
-
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -55,8 +50,11 @@
 #include "imx296/camera.h"
 #include "imx296/pair.h"
 #include "imx296_timing.h"
+#include "sensor_i2c.h"
 
 namespace im = gscam::imx296;
+using gscam::tools::I2cRead;
+using gscam::tools::I2cWrite;
 
 namespace {
 
@@ -237,28 +235,6 @@ class Session {
   double action_write_us_ = 0;
   double action_call_us_ = 0;
 };
-
-bool I2cWrite(int bus, uint16_t reg, uint8_t val) {
-  const std::string path = "/dev/i2c-" + std::to_string(bus);
-  const int fd = open(path.c_str(), O_RDWR);
-  if (fd < 0) return false;
-  bool ok = ioctl(fd, I2C_SLAVE_FORCE, 0x1a) == 0;
-  const uint8_t buf[3] = {uint8_t(reg >> 8), uint8_t(reg & 0xff), val};
-  ok = ok && write(fd, buf, 3) == 3;
-  close(fd);
-  return ok;
-}
-
-int I2cRead(int bus, uint16_t reg) {
-  const std::string path = "/dev/i2c-" + std::to_string(bus);
-  const int fd = open(path.c_str(), O_RDWR);
-  if (fd < 0) return -1;
-  uint8_t addr[2] = {uint8_t(reg >> 8), uint8_t(reg & 0xff)}, val = 0;
-  const bool ok = ioctl(fd, I2C_SLAVE_FORCE, 0x1a) == 0 && write(fd, addr, 2) == 2 &&
-                  read(fd, &val, 1) == 1;
-  close(fd);
-  return ok ? val : -1;
-}
 
 struct Report {
   FILE* f = nullptr;

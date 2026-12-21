@@ -1,0 +1,93 @@
+# imx296_dark --driver-check report (lens capped; driver with servo off and gain-compensated BLKLEVEL)
+
+# ---------------- CAM0
+[CAM0]
+frames_per_point = 64
+blklevelauto_driver = 240
+blklevel_driver = 60
+temperature_start_c = 48.1
+
+[CAM0.driver]
+# controls only; median of the 64-frame average; blklevel = register read back
+blklevelauto = 240
+g0 = { blklevel = 60, median = 59.906, mean = 59.896, clipped = 0.00000 }
+g30 = { blklevel = 60, median = 59.688, mean = 59.684, clipped = 0.00000 }
+g60 = { blklevel = 60, median = 59.516, mean = 59.502, clipped = 0.00000 }
+g90 = { blklevel = 61, median = 60.203, mean = 60.200, clipped = 0.00000 }
+g120 = { blklevel = 61, median = 59.859, mean = 59.849, clipped = 0.00000 }
+g150 = { blklevel = 61, median = 59.359, mean = 59.326, clipped = 0.00000 }
+g180 = { blklevel = 62, median = 59.656, mean = 59.624, clipped = 0.00000 }
+g210 = { blklevel = 63, median = 59.672, mean = 59.619, clipped = 0.00000 }
+g240 = { blklevel = 65, median = 60.266, mean = 60.174, clipped = 0.00000 }
+g270 = { blklevel = 67, median = 60.266, mean = 60.150, clipped = 0.00000 }
+g300 = { blklevel = 69, median = 59.438, mean = 59.258, clipped = 0.00001 }
+g330 = { blklevel = 73, median = 59.375, mean = 59.121, clipped = 0.00009 }
+g360 = { blklevel = 79, median = 59.875, mean = 59.549, clipped = 0.00032 }
+g390 = { blklevel = 87, median = 59.766, mean = 59.280, clipped = 0.00073 }
+g420 = { blklevel = 98, median = 59.844, mean = 59.191, clipped = 0.00299 }
+g450 = { blklevel = 114, median = 59.422, mean = 58.568, clipped = 0.01750 }
+g480 = { blklevel = 137, median = 61.922, mean = 61.032, clipped = 0.08459 }
+steps = [  # [to gain, n-1, n, n+1, n+2, n+3, n+4, n+5]
+  [480, 61.550, 61.146, 60.398, 60.836, 60.735, 61.236, 61.462, 60.362],
+  [0, 60.433, 61.395, 60.706, 10.003, 59.896, 59.899, 59.896, 59.897],
+  [480, 59.894, 59.895, 59.896, 136.892, 61.352, 61.297, 60.545, 61.289],
+  [0, 59.992, 61.594, 61.938, 10.457, 59.893, 59.902, 59.896, 59.899],
+  [480, 59.895, 59.899, 59.895, 136.893, 61.665, 61.498, 60.816, 61.573],
+  [0, 60.684, 61.076, 60.867, 10.128, 59.895, 59.898, 59.895, 59.894],
+  [480, 59.898, 59.895, 59.898, 136.889, 60.650, 61.173, 61.075, 61.799],
+  [0, 60.047, 61.253, 60.084, 10.172, 59.897, 59.897, 59.895, 59.899],
+]
+step_worst_outside = 72.975
+
+[CAM0.end]
+temperature_end_c = 48.1
+frames = 1380
+dropped = 0
+missed = 0
+vi_errors = 0
+
+# ---------------- CAM1
+[CAM1]
+frames_per_point = 64
+blklevelauto_driver = 240
+blklevel_driver = 60
+temperature_start_c = 48.7
+
+[CAM1.driver]
+# controls only; median of the 64-frame average; blklevel = register read back
+blklevelauto = 240
+g0 = { blklevel = 60, median = 59.891, mean = 59.877, clipped = 0.00000 }
+g30 = { blklevel = 60, median = 59.688, mean = 59.683, clipped = 0.00000 }
+g60 = { blklevel = 60, median = 59.516, mean = 59.506, clipped = 0.00000 }
+g90 = { blklevel = 61, median = 60.219, mean = 60.214, clipped = 0.00000 }
+g120 = { blklevel = 61, median = 59.875, mean = 59.858, clipped = 0.00000 }
+g150 = { blklevel = 61, median = 59.391, mean = 59.364, clipped = 0.00000 }
+g180 = { blklevel = 62, median = 59.719, mean = 59.686, clipped = 0.00000 }
+g210 = { blklevel = 63, median = 59.750, mean = 59.697, clipped = 0.00000 }
+g240 = { blklevel = 65, median = 60.375, mean = 60.304, clipped = 0.00000 }
+g270 = { blklevel = 67, median = 60.438, mean = 60.332, clipped = 0.00000 }
+g300 = { blklevel = 69, median = 59.688, mean = 59.518, clipped = 0.00001 }
+g330 = { blklevel = 73, median = 59.719, mean = 59.487, clipped = 0.00008 }
+g360 = { blklevel = 79, median = 60.375, mean = 60.044, clipped = 0.00030 }
+g390 = { blklevel = 87, median = 60.438, mean = 59.997, clipped = 0.00067 }
+g420 = { blklevel = 98, median = 60.609, mean = 60.023, clipped = 0.00238 }
+g450 = { blklevel = 114, median = 60.656, mean = 59.873, clipped = 0.01420 }
+g480 = { blklevel = 137, median = 63.469, mean = 62.627, clipped = 0.07074 }
+steps = [  # [to gain, n-1, n, n+1, n+2, n+3, n+4, n+5]
+  [480, 62.754, 62.923, 62.542, 62.212, 62.917, 63.083, 61.571, 62.752],
+  [0, 62.666, 62.855, 63.034, 10.513, 59.871, 59.876, 59.877, 59.882],
+  [480, 59.871, 59.876, 59.876, 136.869, 62.658, 62.580, 62.415, 62.940],
+  [0, 63.153, 63.450, 61.922, 10.297, 59.878, 59.880, 59.876, 59.875],
+  [480, 59.873, 59.871, 59.870, 136.870, 63.203, 62.857, 62.628, 61.613],
+  [0, 62.612, 62.206, 62.428, 10.485, 59.877, 59.877, 59.881, 59.874],
+  [480, 59.874, 59.876, 59.876, 136.867, 62.164, 62.569, 62.672, 62.416],
+  [0, 61.851, 62.502, 62.781, 10.373, 59.877, 59.873, 59.872, 59.877],
+]
+step_worst_outside = 71.750
+
+[CAM1.end]
+temperature_end_c = 48.7
+frames = 1377
+dropped = 0
+missed = 0
+vi_errors = 0

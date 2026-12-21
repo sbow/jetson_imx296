@@ -16,6 +16,7 @@
  *    (Inno-Maker / Sony documentation).
  *  - Analogue gain register: 0..480 in steps of 0.1 dB (0..48 dB).
  *  - Temperature: T[C] = 246.312 - 0.304 * TMDOUT.
+ *  - Black-level compensation for gain: measured on our sensors (below).
  */
 #ifndef IMX296_TIMING_H
 #define IMX296_TIMING_H
@@ -135,6 +136,46 @@ static inline imx296_u32 imx296_gain_code(imx296_s32 gain_db10)
 	if (gain_db10 > (imx296_s32)IMX296_GAIN_MAX)
 		return IMX296_GAIN_MAX;
 	return (imx296_u32)gain_db10;
+}
+
+/*
+ * Black-level compensation (measured here, imx296_dark, 2026-12-20).
+ * With the sensor's automatic black-level servo off (BLKLEVELAUTO 0xf0),
+ * black falls with the linear gain G as BLKLEVEL - 0.307 * (G - 1) counts
+ * (an offset before the amplifier; both sensors within 0.3 counts). The
+ * driver adds that back to BLKLEVEL so black stays at the base level at
+ * every gain. [open]: temperature dependence (measured at 48-49 C).
+ */
+#define IMX296_BLKLEVEL_BASE 60u            /* 0x3c, mainline */
+#define IMX296_BLKLEVEL_COMP_PER_G_MILLI 307u /* counts per unit of (G - 1), x1000 */
+
+/* Linear gain x1000 for 0..48 dB in 1 dB steps: round(1000 * 10^(dB/20)). */
+static const imx296_u32 imx296_gain_milli_db[49] = {
+	1000, 1122, 1259, 1413, 1585, 1778, 1995, 2239, 2512, 2818,
+	3162, 3548, 3981, 4467, 5012, 5623, 6310, 7079, 7943, 8913,
+	10000, 11220, 12589, 14125, 15849, 17783, 19953, 22387, 25119, 28184,
+	31623, 35481, 39811, 44668, 50119, 56234, 63096, 70795, 79433, 89125,
+	100000, 112202, 125893, 141254, 158489, 177828, 199526, 223872, 251189,
+};
+
+/* Linear gain x1000 for a gain in tenths of a dB (interpolated within a dB). */
+static inline imx296_u32 imx296_gain_milli(imx296_s32 gain_db10)
+{
+	imx296_u32 code = imx296_gain_code(gain_db10), d = code / 10, f = code % 10;
+
+	if (d >= 48)
+		return imx296_gain_milli_db[48];
+	return (imx296_gain_milli_db[d] * (10 - f) +
+		imx296_gain_milli_db[d + 1] * f + 5) / 10;
+}
+
+/* BLKLEVEL register value that holds black at IMX296_BLKLEVEL_BASE. */
+static inline imx296_u32 imx296_blklevel_for_gain(imx296_s32 gain_db10)
+{
+	imx296_u32 g = imx296_gain_milli(gain_db10);
+
+	return IMX296_BLKLEVEL_BASE +
+	       (IMX296_BLKLEVEL_COMP_PER_G_MILLI * (g - 1000) + 500000) / 1000000;
 }
 
 /* Sensor temperature in milli-degrees Celsius from the 10-bit TMDOUT. */

@@ -56,6 +56,26 @@ int main() {
   EQ(imx296_gain_code(123), 123u);
   EQ(imx296_gain_code(1000), 480u);
 
+  // Black-level compensation: BLKLEVEL = 60 + round(0.307 * (G - 1)).
+  // 24 dB: G 15.849 -> +4.56 -> 65 (measured drop 4.7 counts); 36 dB: G 63.096
+  // -> +19.06 -> 79; 48 dB: G 251.189 -> +76.81 -> 137; 30.5 dB interpolates
+  // between 30 and 31 dB: G 33.552 -> +9.99 -> 70. Clamped like the gain.
+  EQ(imx296_gain_milli(0), 1000u);
+  EQ(imx296_gain_milli(305), 33552u);
+  EQ(imx296_gain_milli(480), 251189u);
+  EQ(imx296_gain_milli(1000), 251189u);
+  EQ(imx296_blklevel_for_gain(-5), 60u);
+  EQ(imx296_blklevel_for_gain(0), 60u);
+  EQ(imx296_blklevel_for_gain(240), 65u);
+  EQ(imx296_blklevel_for_gain(305), 70u);
+  EQ(imx296_blklevel_for_gain(360), 79u);
+  EQ(imx296_blklevel_for_gain(480), 137u);
+  for (int g = 1; g <= 480; ++g)
+    if (imx296_blklevel_for_gain(g) < imx296_blklevel_for_gain(g - 1)) {
+      std::printf("FAIL: blklevel not monotonic at %d\n", g);
+      ++failures;
+    }
+
   // Temperature: 246.312 - 0.304 * 700 = 33.512 C; only 10 bits are used.
   EQ(imx296_temp_mc(700), 33512);
   EQ(imx296_temp_mc(700 | 0xfc00), 33512);
