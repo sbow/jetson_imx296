@@ -63,7 +63,8 @@ auto_on_pp_10s = { db24 = 1.2, db30 = [1.4, 2.4], db36 = [1.5, 5.4], db48 = [5.4
 auto_on_worst_64_frame_mean = 13.0   # CAM1 at 45 dB in one sweep point (servo far off)
 auto_no_effect_up_to_db = 6   # at 0-6 dB on and off give the same black
 offset_is_pre_gain = true     # -0.307 counts referred to 0 dB, amplified with the gain
-temperature_dependence = "open"   # all at 48-49 C: repeat imx296_dark and --driver-check from a cold start
+temperature_dependence = "not measured (non-goal)"   # all at 48-49 C; sensors read 44.8 / 45.1 C ~1 min after a fresh boot,
+                                                    # so cold start is a brief warm-up transient (README Non goals)
 # Driver since 2026-12-20: servo off (0xf0), BLKLEVEL = 60 + round(0.307 * (G - 1)) written with each gain
 driver_mode = "servo off, gain-compensated BLKLEVEL"   # imx296_dark --driver-check, both cameras
 driver_blklevel = { db0 = 60, db24 = 65, db36 = 79, db48 = 137 }

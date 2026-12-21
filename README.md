@@ -58,7 +58,7 @@ Every value is tagged verified, observed, upstream or open.
 | Latency under host load | first numbers: p99 16.4 ms idle, 19-22 ms loaded | `imx296_stream --load` |
 | Exposure-to-host latency (LED stimulus) | planned | |
 | Exposure and gain response, control latency | measured: exposure linear (residual 0.24 counts), gain within 0.1 dB to 30 dB, new settings land 2-3 frames after the write, gain and exposure on the same frame | `imx296_expgain`, `ctest -L hw` |
-| Black level | measured (lens capped); driver now holds black at 59.4-60.7 counts from 0 to 45 dB (servo off, BLKLEVEL follows the gain); one frame off per gain change; cold-start temperature check open | `imx296_dark`, `--driver-check` |
+| Black level | measured (lens capped); driver now holds black at 59.4-60.7 counts from 0 to 45 dB (servo off, BLKLEVEL follows the gain); one frame off per gain change; cold-start dependence not measured (warm-up takes about a minute; non-goal) | `imx296_dark`, `--driver-check` |
 | Exposure offset | open: 6.9 / 11.0 us from the 12 dB fits, not mainline's 14.26 us; needs a lit rerun with the servo off | `imx296_expgain` |
 | Dark noise, DSNU, dark current, hot pixels | measured: read noise 0.43 counts at 0 dB, 0.163-0.171 counts x gain from 24 dB (about half of it row-correlated); DSNU 0.05 x gain; dark current < 1 count/s; ~20 offset-defect pixels | `imx296_dark` |
 | Photon transfer (conversion gain, full well, PRNU) | planned: needs a uniform lit target | |
@@ -600,9 +600,9 @@ then restored; the driver also rewrites them at every stream start.
   The two cameras agree within 0.3 counts. The fit residual is below 0.05
   counts up to 33 dB and below 1 count to 48 dB. It is an offset of -0.3
   counts before the amplifier, amplified with the gain. In 10 s the frame
-  mean moves only 0.04 counts sd at 24 dB and 0.28 at 48 dB. **[open]**
-  Temperature: everything here was at 48-49 C (see the cold-start item
-  below).
+  mean moves only 0.04 counts sd at 24 dB and 0.28 at 48 dB. Everything
+  here was measured at 48-49 C; how it varies with temperature is not
+  measured, and is a non-goal (see the warm-up item below).
 - **[verified 2026-12-20] With the servo on (mainline's setting and the
   driver's until 2026-12-20, BLKLEVELAUTO 0x01), black stays near 60 but
   wanders.** Up to 6 dB the
@@ -634,11 +634,15 @@ then restored; the driver also rewrites them at every stream start.
     Writing BLKLEVEL a frame later from the driver would sit on the same
     latch edge that frame callbacks write at (about 16.5 ms after frame
     start), so it was not tried. **[open]** Flag that frame in the library.
-  - **[open] Cold-start temperature check.** Everything above was measured
-    at 48-49 C after an hour of streaming. Repeat `imx296_dark` (servo-off
-    sweep) and `--driver-check` from a cold start (sensor near room
-    temperature, ~26 C at probe) to see whether the -0.307 x (G - 1)
-    offset, and so the compensation, depends on temperature.
+  - **[observed 2026-12-20] Cold start is brief, so it is not measured.**
+    Everything above was measured at 48-49 C after an hour of streaming.
+    After a fresh boot, the sensors were already at 44.8 C (CAM0) and 45.1 C
+    (CAM1) when the first stream started, about one minute after boot. They
+    reached 46.9 C within the next few minutes. Any temperature dependence
+    of the -0.307 x (G - 1) offset, and so of the compensation, matters only
+    in that short warm-up. A robot is unlikely to be operating that soon
+    after power-on, and a short settling wait would cover it if needed. The
+    cold-start check is dropped; see Non goals.
 - **[verified 2026-12-20] Read noise.** Temporal sd per pixel: 0.43-0.45
   counts at 0 dB (near the 0.29 quantization floor), 0.9 at 12 dB, 2.6-2.7
   at 24 dB, 10.3-10.8 at 36 dB, 41-43 at 48 dB. From 24 dB it is a constant
@@ -855,6 +859,24 @@ The limitations we accept instead, and how we handle them, are in the
 learnings: the Bayer label for mono data, tegracam not passing control
 changes to the driver while the sensor is off, and the `conftest.h`
 stand-in that must be re-checked after JetPack updates.
+
+### Optimizing black level for temperature or cold start
+
+The driver's black-level compensation (BLKLEVEL = 60 + round(0.307 x (G - 1)),
+see the learnings under "Dark frames") is fitted at the sensor's warm
+operating temperature, 48-49 C. This project does not measure it at other
+temperatures, add temperature-dependent compensation, or tune it for the
+first minutes after power-on.
+
+**Why:**
+- **The cold period is short.** After a fresh boot the sensors read 45 C
+  about one minute later, when the first stream started.
+- **The target application will not see it.** A robot is unlikely to be
+  operating within the first minute after power-on. If it is, waiting a
+  short settling time before relying on absolute black is enough.
+- **It matters little in practice.** The error is an offset of a fraction
+  of a count at low gain. At high gain it can be removed with a dark
+  reference or by subtracting black per frame, without any driver change.
 
 ## Provenance
 
