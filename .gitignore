@@ -1,0 +1,32 @@
+# Build outputs
+build/
+kernel/*.o
+kernel/*.ko
+kernel/*.mod
+kernel/*.mod.c
+kernel/.*.cmd
+kernel/Module.symvers
+kernel/modules.order
+dt/*.dtbo
+dt/*.dts.tmp
+
+# Python
+.venv/
+__pycache__/
+
+# Secrets
+.env
+
+# Captures and run outputs (results worth keeping go in data/)
+*.raw
+*.pgm
+*.png
+imx296_*.toml
+imx296_*.csv
+imx296_*.log
+!data/imx296/imx296_model.toml
+# Plots generated from data/ by tools/plots/plot_reports.py
+!docs/images/*.png
+
+# Vendor documents: copyrighted, linked from docs/innomaker_review.md instead
+docs/*.pdf

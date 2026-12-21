@@ -1,0 +1,158 @@
+# IMX296 (Inno-Maker CAM-IMX296Mono-GS) on a Jetson Orin Nano Super, as
+# measured here. One file for mocks, simulators, hot-path constants and
+# filter configuration. Every value carries a status:
+#   verified = measured on our hardware and cross-checked
+#   observed = measured on our hardware, not yet repeated or explained
+#   upstream = from mainline drivers/media/i2c/imx296.c or vendor documents
+#   open     = an unanswered question
+# Checked by ctest (must parse as TOML).
+
+[meta]
+schema = 1
+hardware = "2x Inno-Maker CAM-IMX296Mono-GS on CAM0/CAM1, no trigger wiring"
+host = "Jetson Orin Nano Engineering Reference Developer Kit Super, L4T R39.2.2, kernel 6.8.12-1029-tegra"
+updated = "2026-12-20"
+
+[sensor]
+status = "upstream"           # except where noted
+model = "IMX296LLR"
+sensor_info = 0xca00          # verified 2026-12-20: 0x3148 reads 0xca00 (IMX296LL, mono)
+eeprom_blank = true           # observed 2026-12-20: 0x50-0x53 all 0xff, no calibration data
+width = 1456
+height = 1088
+pixel_pitch_um = 3.45
+format = "RAW10"
+csi_lanes = 1
+i2c_address = 0x1a
+
+[timing]
+status = "upstream"
+op_clock_hz = 74250000        # HMAX unit, independent of INCK
+hmax = 1100
+line_us = 14.8148
+vblank_min_lines = 30
+max_fps_full_frame = 60.3757  # VMAX 1118
+exposure_offset_us = 14.26    # added to (VMAX - SHS1) lines (mainline); measured lower, see exposure_offset_measured_us
+exposure_offset_measured_us = { cam0 = 9.5, cam1 = 12.1, uncertainty = 2.0 }   # [observed] 24 dB fit, servo-off driver, dark-frame black;
+                              # 2026-12-20 rerun (reports/expgain_servo_off_2026-12-20.toml); [open]: same-session black to pin below 1 us
+
+[gain]
+status = "verified"           # imx296_expgain, 2026-12-20, both cameras
+register_max = 480
+step_db = 0.1                 # 0.1 dB steps resolved: 0.10/0.20/0.30/0.50/1.0 dB near 0 and 24 dB
+max_error_db_0_to_30 = 0.10   # chained 3 dB steps, slope method (black cancels)
+range_verified_db = [0.0, 30.0]
+above_33_db = "open"          # means clip in this scene (1 line minimum); needs a dim, uniform target
+gaindly = 0x09                # driver value since 2026-12-20 (RPi value); mainline 0x08
+
+[exposure]
+status = "verified"           # imx296_expgain, 2026-12-20
+linear = true                 # 1..768 lines at 0/12/24 dB: residual sd 0.05-0.24 counts
+min_request_us = 29           # 1 line + 14.26 us; gives a proportional exposure
+fit_worst_rel_error = 0.03    # at a few lines
+rerun_servo_off = "2026-12-20: unchanged, residual sd 0.02-0.23 counts, 0 drops over 14048 frames"
+
+[black_level]
+status = "verified"           # imx296_dark, lens capped, both cameras, 2026-12-20, sensor 48-49 C
+blklevel_register = 0x3c      # mainline value (the driver now varies it with gain); counts = register - 0.10 at 0 dB (0x3c/0x80/0x100 -> 59.90/127.90/255.90)
+# BLKLEVELAUTO off (0xf0): black falls with linear gain G = 10^(dB/20), identical on both cameras:
+#   black = 59.79 - 0.307 * (G - 1)  (CAM0 59.781 - 0.3095, CAM1 59.792 - 0.3039; residual < 0.05 to 33 dB, < 1 count to 48 dB)
+counts_auto_off = { db0 = 59.89, db12 = 58.86, db24 = 55.24, db30 = 50.44, db36 = 40.9, db42 = 21.9, db48 = -16.5 }
+frame_sd_auto_off = { db24 = 0.04, db36 = 0.15, db48 = 0.28 }  # frame mean over 10 s: steady
+# BLKLEVELAUTO on (0x01, the driver's setting): pulled back towards 60, but the servo wanders slowly
+# (strongest component at the 0.1-0.2 Hz limit of a 10 s series), and the correction is incomplete at high gain
+auto_on_frame_sd = { db0 = 0.003, db12 = 0.01, db24 = [0.17, 0.43], db30 = [0.44, 0.50], db36 = [0.36, 1.10], db48 = [1.15, 1.84] }
+auto_on_pp_10s = { db24 = 1.2, db30 = [1.4, 2.4], db36 = [1.5, 5.4], db48 = [5.4, 9.6] }
+auto_on_worst_64_frame_mean = 13.0   # CAM1 at 45 dB in one sweep point (servo far off)
+auto_no_effect_up_to_db = 6   # at 0-6 dB on and off give the same black
+offset_is_pre_gain = true     # -0.307 counts referred to 0 dB, amplified with the gain
+temperature_dependence = "not measured (non-goal)"   # all at 48-49 C; sensors read 44.8 / 45.1 C ~1 min after a fresh boot,
+                                                    # so cold start is a brief warm-up transient (README Non goals)
+# Driver since 2026-12-20: servo off (0xf0), BLKLEVEL = 60 + round(0.307 * (G - 1)) written with each gain
+driver_mode = "servo off, gain-compensated BLKLEVEL"   # imx296_dark --driver-check, both cameras
+driver_blklevel = { db0 = 60, db24 = 65, db36 = 79, db48 = 137 }
+driver_black_median = { db0_to_45 = [59.4, 60.7], db48 = [61.9, 63.5] }   # CAM0..CAM1 range; 48 dB slightly under-compensated
+driver_transient_frames_per_gain_change = 1   # BLKLEVEL lands one frame before the gain (GAINDLY 0x09)
+driver_transient_counts = "0.307 * (G_new - G_old): <1 for 0.1 dB steps; 0 -> 48 dB: 137, 48 -> 0 dB: ~10"
+
+[noise]
+status = "verified"           # imx296_dark, 64 frames per point, servo off, BLKLEVEL 0x100 where 0x3c clips
+# counts are 10-bit; "input" = divided by the linear gain (counts at 0 dB)
+temporal_counts = { db0 = [0.43, 0.45], db12 = [0.89, 0.91], db24 = [2.59, 2.72], db36 = [10.3, 10.8], db48 = [41.0, 43.0] }
+temporal_input_high_gain = [0.163, 0.171]   # CAM0, CAM1, flat from 24 to 48 dB: read noise referred to 0 dB
+row_to_pixel_ratio_high_gain = [0.47, 0.57] # temporal row noise (row mean about frame mean) / remaining pixel noise
+dsnu_input = [0.045, 0.050]   # spatial sd of the 64-frame average / G, at 30-48 dB; 0.07-0.09 counts at 0 dB
+fpn_row_input = 0.008         # row fixed pattern / G
+fpn_col_input = 0.004
+clip_at_0_from_db = 33        # with black 60 and servo on; servo off, black falls and clipping starts ~36 dB
+electrons = "open"            # needs a photon transfer curve (lit, uniform target) for the conversion gain
+
+[dark_current]
+status = "observed"           # servo off, 0-195 ms (5 fps for 100/195 ms), sensor 48-49 C
+mean_counts_per_s_at_0db = [0.73, 0.91]   # frame mean; negligible at video exposures (0.016 counts at 16 ms)
+hot_pixels_1line = { over_2_counts = [20, 13], over_5 = [7, 8], over_20 = [0, 1] }   # CAM0, CAM1, at 0 dB: offset (not exposure) defects
+hot_pixels_195ms = { over_2_counts = [1056, 922], over_5 = [141, 145], over_20 = [17, 18] }
+worst_offset_pixel = { CAM0 = [1264, 567, 17.5], CAM1 = [1394, 1014, 68.0] }   # x, y, counts over median at 0 dB, 1 line
+worst_dark_current_pixel = { CAM0 = [309, 506, 530], CAM1 = [910, 126, 2000] }  # x, y, counts/s at 0 dB
+light_leak_check_24db_16ms = [0.21, 0.17]   # counts over 1 line with the cap on: dark current alone
+
+[control_latency]
+status = "verified"           # imx296_expgain --latency, 2026-12-20, 57 fps, both cameras
+# n = frame whose callback writes; times = write start after frame n's timestamp (SOF)
+exposure_frame = "n+2 if written by ~16.37 ms, n+3 from ~16.43 ms"   # callbacks sit at that edge
+gain_frame_gaindly_08 = "n+1 (n+2 if written after ~16.56 ms)"
+gain_frame_gaindly_09 = "n+2 (n+3 if written after ~16.56 ms)"
+split_frames = 0              # no change ever applied mid-frame (top/bottom halves agree)
+together_with_group_hold = "same frame, 0 of 24 trials off by > 0.1%"
+together_without_hold = "a frame apart in ~half the trials (+93% / -50% frame)"
+
+[temperature]
+status = "upstream"
+formula = "T_C = 246.312 - 0.304 * TMDOUT"   # TMDCTRL 0x301d latch, TMDOUT 0x301e (10 bit)
+
+[inck]
+status = "verified"           # 2026-12-20: Inno-Maker RPi overlay fixed-clock 0x337f980, and with these
+                              # INCKSEL values the frame period is 16666.2 us (nominal 16666.7)
+frequency_hz = 54000000
+incksel = [0xb0, 0x0f, 0xb0, 0x0c]   # mainline imx296_clk_params for 54 MHz
+ctrl418c = 168
+link_frequency_hz = 1188000000       # vendor overlay, 1 data lane
+
+[capture]
+status = "verified"           # 2026-12-20, both cameras, R39.2.2 VI
+v4l2_fourcc = "RG10"          # NVIDIA's framework has no mono format; the data is mono
+embedded_lines = 2            # overlay embedded_metadata_height; with 0 VI discards every frame
+word_layout = "(v << 6) | (v >> 4)"   # 16-bit LE, v = word >> 6 (0..1023)
+black_level_raw10 = 60        # held by the driver at every gain (59.4-60.7 to 45 dB; see [black_level])
+stride_bytes = 2944           # preferred_stride; the default 2912 loses 16 px of every odd row
+timestamp = "start of frame, system counter (CNTVCT, from SoC power-on), not CLOCK_MONOTONIC"
+dequeue_latency_ms_p50 = 16.4 # timestamp to dequeue: one readout (16.1 ms) + ~0.3 ms
+mmap_buffers_cached = false   # CPU pass 3.5 ms per frame vs 0.4 ms in USERPTR host memory
+skips_without_sequence_gap = true   # slow consumer: VI skips frames, sequence stays contiguous
+
+[frame_timing]
+status = "verified"           # imx296_stream / imx296_pair, 2026-12-20, 60 fps setting
+nominal_period_us = 16666.667 # VMAX 1125 x HMAX 1100 / 74.25 MHz
+period_us = [16666.160, 16666.197]          # CAM0, CAM1, against the Jetson system counter
+period_ppm_vs_nominal = [-30.4, -28.2]      # + = longer period; includes the Jetson counter's own error
+period_jitter_us_sd = 0.36    # frame-to-frame
+fps_at_30_setting = 30.000    # hw test
+
+[two_cameras]
+status = "observed"           # imx296_pair --seconds 120 --restarts 20, 2026-12-20, one run
+drift_ppm = 2.27              # CAM1 period minus CAM0 period; offset grows 2.27 us/s
+slip_full_frame_min = 122.5   # phase walks a whole frame in this time
+pair_scatter_us = 0.46        # about the drift line; per-camera scatter (1.3-1.5 us) is mostly common-mode
+restart_start_offset_ms = { median = -5.09, sd = 0.47, min = -5.35, max = -3.82 }  # CAM1 - CAM0, back-to-back starts
+locked_by_equal_settings = false   # separate crystals; only a trigger (XTR) or phase steering can lock them
+
+[phase_steering]
+status = "verified"           # imx296_steer --probe / --lock, 2026-12-20
+vmax_change_latency_frames = 3      # period of the 3rd frame after the writing callback changes
+vmax_change_frames_affected = 1     # restored in the next callback: exactly one frame lengthened
+line_us = 14.815              # step per line of VMAX
+lengthen_only = true          # frame_rate control max is 60 fps (VMAX 1125)
+lock_time_s = 0.30            # from -5.33 ms, one 360-line correction
+locked_error_us = { mean = 2.1, sd = 4.3, min = -6.0, max = 10.0 }   # 300 s
+corrections_per_minute = 9.6  # single lines, at 2.37 ppm drift
+controller = { average_pairs = 15, deadband_lines = 0.6, holdoff_pairs = 6 }

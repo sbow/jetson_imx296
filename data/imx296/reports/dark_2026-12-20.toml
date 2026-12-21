@@ -1,0 +1,218 @@
+# imx296_dark report (lens capped)
+
+# ---------------- CAM0
+[CAM0]
+frames_per_point = 64
+blklevelauto_driver = 1
+blklevel_driver = 60
+temperature_start_c = 48.1
+light_check_24db = { one_line = 55.172, lines = 1079, long = 55.382, diff = 0.210 }  # BLKLEVELAUTO off
+
+[CAM0.blklevel]
+# gain 0, 1 line: register -> measured mean
+r60 = 59.899
+r128 = 127.900
+r256 = 255.898
+
+[CAM0.gain_sweep]
+# 1 line, BLKLEVEL 0x3c, BLKLEVELAUTO on; key = gain in 0.1 dB
+g0 = { mean = 59.898, median = 59.906, noise = 0.4334, noise_frame = 0.0035, noise_row = 0.0730, noise_pixel = 0.4272, dsnu = 0.0731, fpn_row = 0.0128, fpn_col = 0.0140, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g30 = { mean = 59.686, median = 59.688, noise = 0.5289, noise_frame = 0.0041, noise_row = 0.1093, noise_pixel = 0.5175, dsnu = 0.0940, fpn_row = 0.0165, fpn_col = 0.0171, clipped = 0.000000, hot2 = 21, hot5 = 7, hot20 = 0 }
+g60 = { mean = 59.504, median = 59.516, noise = 0.6027, noise_frame = 0.0073, noise_row = 0.1475, noise_pixel = 0.5843, dsnu = 0.1120, fpn_row = 0.0197, fpn_col = 0.0154, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g90 = { mean = 60.216, median = 60.234, noise = 0.7221, noise_frame = 0.0084, noise_row = 0.2069, noise_pixel = 0.6917, dsnu = 0.1473, fpn_row = 0.0278, fpn_col = 0.0152, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g120 = { mean = 59.844, median = 59.859, noise = 0.8909, noise_frame = 0.0095, noise_row = 0.2894, noise_pixel = 0.8425, dsnu = 0.2015, fpn_row = 0.0372, fpn_col = 0.0291, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g150 = { mean = 59.934, median = 59.969, noise = 1.2547, noise_frame = 0.4970, noise_row = 0.4429, noise_pixel = 1.0636, dsnu = 0.2774, fpn_row = 0.0569, fpn_col = 0.0299, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g180 = { mean = 59.455, median = 59.500, noise = 1.5266, noise_frame = 0.3261, noise_row = 0.6065, noise_pixel = 1.3625, dsnu = 0.3950, fpn_row = 0.0843, fpn_col = 0.0299, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g210 = { mean = 59.537, median = 59.594, noise = 1.9698, noise_frame = 0.0278, noise_row = 0.8546, noise_pixel = 1.7746, dsnu = 0.5582, fpn_row = 0.1112, fpn_col = 0.0452, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g240 = { mean = 59.251, median = 59.344, noise = 2.6718, noise_frame = 0.4040, noise_row = 1.2238, noise_pixel = 2.3404, dsnu = 0.7855, fpn_row = 0.1563, fpn_col = 0.0589, clipped = 0.000000, hot2 = 19, hot5 = 7, hot20 = 0 }
+g270 = { mean = 58.652, median = 58.766, noise = 3.7289, noise_frame = 0.2849, noise_row = 1.7205, noise_pixel = 3.2960, dsnu = 1.1080, fpn_row = 0.2347, fpn_col = 0.0825, clipped = 0.000000, hot2 = 19, hot5 = 7, hot20 = 0 }
+g300 = { mean = 59.046, median = 59.219, noise = 5.2792, noise_frame = 0.0859, noise_row = 2.4401, noise_pixel = 4.6807, dsnu = 1.5742, fpn_row = 0.3057, fpn_col = 0.1172, clipped = 0.000009, hot2 = 21, hot5 = 7, hot20 = 0 }
+g330 = { mean = 59.607, median = 59.844, noise = 7.4992, noise_frame = 0.9911, noise_row = 3.4118, noise_pixel = 6.6041, dsnu = 2.2225, fpn_row = 0.4657, fpn_col = 0.1653, clipped = 0.000082, hot2 = 19, hot5 = 7, hot20 = 0 }
+g360 = { mean = 56.830, median = 57.188, noise = 10.5092, noise_frame = 0.5081, noise_row = 4.8421, noise_pixel = 9.3134, dsnu = 3.1239, fpn_row = 0.6355, fpn_col = 0.2352, clipped = 0.000359, hot2 = 20, hot5 = 7, hot20 = 0 }
+g390 = { mean = 58.975, median = 59.438, noise = 14.6999, noise_frame = 0.9438, noise_row = 6.7035, noise_pixel = 13.0483, dsnu = 4.3115, fpn_row = 0.9208, fpn_col = 0.3278, clipped = 0.000760, hot2 = 20, hot5 = 7, hot20 = 0 }
+g420 = { mean = 37.521, median = 38.062, noise = 19.9208, noise_frame = 0.9785, noise_row = 9.1715, noise_pixel = 17.6569, dsnu = 5.7200, fpn_row = 1.2349, fpn_col = 0.4198, clipped = 0.040874, hot2 = 20, hot5 = 7, hot20 = 0 }
+g450 = { mean = 61.907, median = 62.781, noise = 28.4803, noise_frame = 0.8282, noise_row = 12.8616, noise_pixel = 25.3972, dsnu = 8.0363, fpn_row = 1.6131, fpn_col = 0.6157, clipped = 0.018822, hot2 = 20, hot5 = 7, hot20 = 0 }
+g480 = { mean = 61.824, median = 62.750, noise = 38.5362, noise_frame = 1.1708, noise_row = 17.6484, noise_pixel = 34.2375, dsnu = 10.5365, fpn_row = 2.3157, fpn_col = 0.7854, clipped = 0.088676, hot2 = 20, hot5 = 0, hot20 = 0 }
+
+[CAM0.gain_sweep_blk256]
+# BLKLEVEL 0x100 so that noise does not clip at 0
+g360 = { mean = 249.168, median = 249.500, noise = 10.5120, noise_frame = 0.7236, noise_row = 4.7325, noise_pixel = 9.3585, dsnu = 3.0865, fpn_row = 0.6280, fpn_col = 0.2346, clipped = 0.000001, hot2 = 19, hot5 = 7, hot20 = 0 }
+g390 = { mean = 255.836, median = 256.328, noise = 14.6714, noise_frame = 0.7596, noise_row = 6.4181, noise_pixel = 13.1712, dsnu = 4.2384, fpn_row = 0.8630, fpn_col = 0.3275, clipped = 0.000002, hot2 = 19, hot5 = 7, hot20 = 0 }
+g420 = { mean = 239.900, median = 240.594, noise = 20.7173, noise_frame = 1.0501, noise_row = 9.1105, noise_pixel = 18.5769, dsnu = 5.8727, fpn_row = 1.2785, fpn_col = 0.4608, clipped = 0.000010, hot2 = 20, hot5 = 7, hot20 = 0 }
+g450 = { mean = 257.211, median = 258.188, noise = 29.1812, noise_frame = 1.0024, noise_row = 12.7644, noise_pixel = 26.2223, dsnu = 8.1302, fpn_row = 1.7771, fpn_col = 0.6483, clipped = 0.000060, hot2 = 20, hot5 = 0, hot20 = 0 }
+g480 = { mean = 245.371, median = 246.703, noise = 41.1747, noise_frame = 0.7968, noise_row = 18.2209, noise_pixel = 36.9150, dsnu = 11.2974, fpn_row = 2.4612, fpn_col = 0.9147, clipped = 0.000281, hot2 = 20, hot5 = 0, hot20 = 0 }
+
+[CAM0.gain_sweep_auto_off]
+# 1 line, BLKLEVEL 0x3c, BLKLEVELAUTO off; key = gain in 0.1 dB
+g0 = { mean = 59.899, median = 59.906, noise = 0.4335, noise_frame = 0.0031, noise_row = 0.0728, noise_pixel = 0.4273, dsnu = 0.0726, fpn_row = 0.0124, fpn_col = 0.0139, clipped = 0.000000, hot2 = 21, hot5 = 7, hot20 = 0 }
+g30 = { mean = 59.687, median = 59.688, noise = 0.5276, noise_frame = 0.0046, noise_row = 0.1038, noise_pixel = 0.5173, dsnu = 0.0940, fpn_row = 0.0156, fpn_col = 0.0170, clipped = 0.000000, hot2 = 21, hot5 = 7, hot20 = 0 }
+g60 = { mean = 59.506, median = 59.516, noise = 0.6012, noise_frame = 0.0056, noise_row = 0.1419, noise_pixel = 0.5842, dsnu = 0.1119, fpn_row = 0.0187, fpn_col = 0.0154, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g90 = { mean = 59.201, median = 59.219, noise = 0.7209, noise_frame = 0.0090, noise_row = 0.2030, noise_pixel = 0.6917, dsnu = 0.1473, fpn_row = 0.0266, fpn_col = 0.0153, clipped = 0.000000, hot2 = 19, hot5 = 7, hot20 = 0 }
+g120 = { mean = 58.852, median = 58.875, noise = 0.8909, noise_frame = 0.0082, noise_row = 0.2884, noise_pixel = 0.8429, dsnu = 0.2020, fpn_row = 0.0362, fpn_col = 0.0289, clipped = 0.000000, hot2 = 21, hot5 = 7, hot20 = 0 }
+g150 = { mean = 58.333, median = 58.359, noise = 1.1375, noise_frame = 0.0162, noise_row = 0.4037, noise_pixel = 1.0634, dsnu = 0.2842, fpn_row = 0.0518, fpn_col = 0.0299, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g180 = { mean = 57.630, median = 57.672, noise = 1.4759, noise_frame = 0.0210, noise_row = 0.5659, noise_pixel = 1.3630, dsnu = 0.3972, fpn_row = 0.0738, fpn_col = 0.0299, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g210 = { mean = 56.618, median = 56.672, noise = 1.9477, noise_frame = 0.0272, noise_row = 0.8005, noise_pixel = 1.7754, dsnu = 0.5583, fpn_row = 0.1021, fpn_col = 0.0451, clipped = 0.000000, hot2 = 21, hot5 = 7, hot20 = 0 }
+g240 = { mean = 55.186, median = 55.281, noise = 2.5882, noise_frame = 0.0392, noise_row = 1.1023, noise_pixel = 2.3414, dsnu = 0.7888, fpn_row = 0.1458, fpn_col = 0.0585, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g270 = { mean = 53.163, median = 53.281, noise = 3.6656, noise_frame = 0.0521, noise_row = 1.5824, noise_pixel = 3.3060, dsnu = 1.1151, fpn_row = 0.2169, fpn_col = 0.0835, clipped = 0.000001, hot2 = 20, hot5 = 7, hot20 = 0 }
+g300 = { mean = 50.350, median = 50.531, noise = 5.1711, noise_frame = 0.0930, noise_row = 2.1978, noise_pixel = 4.6799, dsnu = 1.5773, fpn_row = 0.2941, fpn_col = 0.1185, clipped = 0.000033, hot2 = 19, hot5 = 7, hot20 = 0 }
+g330 = { mean = 46.211, median = 46.453, noise = 7.3159, noise_frame = 0.0950, noise_row = 3.1020, noise_pixel = 6.6251, dsnu = 2.2360, fpn_row = 0.3974, fpn_col = 0.1668, clipped = 0.000215, hot2 = 20, hot5 = 7, hot20 = 0 }
+g360 = { mean = 40.862, median = 41.188, noise = 10.2047, noise_frame = 0.1776, noise_row = 4.2568, noise_pixel = 9.2727, dsnu = 3.1263, fpn_row = 0.5506, fpn_col = 0.2326, clipped = 0.000919, hot2 = 21, hot5 = 7, hot20 = 0 }
+g390 = { mean = 32.582, median = 33.031, noise = 14.1689, noise_frame = 0.2430, noise_row = 6.0380, noise_pixel = 12.8156, dsnu = 4.2602, fpn_row = 0.7611, fpn_col = 0.3151, clipped = 0.015976, hot2 = 20, hot5 = 7, hot20 = 0 }
+g420 = { mean = 23.436, median = 23.750, noise = 17.9565, noise_frame = 0.2580, noise_row = 7.6700, noise_pixel = 16.2339, dsnu = 5.1831, fpn_row = 0.9736, fpn_col = 0.3557, clipped = 0.146932, hot2 = 20, hot5 = 7, hot20 = 0 }
+g450 = { mean = 14.700, median = 14.578, noise = 18.9773, noise_frame = 0.3059, noise_row = 7.5915, noise_pixel = 17.3901, dsnu = 5.3121, fpn_row = 0.9410, fpn_col = 0.3121, clipped = 0.405651, hot2 = 20, hot5 = 7, hot20 = 0 }
+g480 = { mean = 10.108, median = 9.625, noise = 19.6246, noise_frame = 0.2486, noise_row = 6.9667, noise_pixel = 18.3447, dsnu = 5.5252, fpn_row = 0.8367, fpn_col = 0.2948, clipped = 0.686620, hot2 = 20, hot5 = 0, hot20 = 0 }
+
+[CAM0.gain_sweep_auto_off_blk256]
+# BLKLEVEL 0x100 so that noise does not clip at 0
+g330 = { mean = 242.159, median = 242.406, noise = 7.3663, noise_frame = 0.1099, noise_row = 3.1734, noise_pixel = 6.6468, dsnu = 2.2339, fpn_row = 0.4239, fpn_col = 0.1658, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g360 = { mean = 236.691, median = 237.062, noise = 10.3394, noise_frame = 0.1525, noise_row = 4.3781, noise_pixel = 9.3655, dsnu = 3.0979, fpn_row = 0.6013, fpn_col = 0.2344, clipped = 0.000001, hot2 = 20, hot5 = 7, hot20 = 0 }
+g390 = { mean = 228.310, median = 228.812, noise = 14.5677, noise_frame = 0.1969, noise_row = 6.1932, noise_pixel = 13.1842, dsnu = 4.2635, fpn_row = 0.8480, fpn_col = 0.3301, clipped = 0.000002, hot2 = 20, hot5 = 7, hot20 = 0 }
+g420 = { mean = 217.510, median = 218.188, noise = 20.4856, noise_frame = 0.3055, noise_row = 8.7564, noise_pixel = 18.5174, dsnu = 5.8494, fpn_row = 1.1862, fpn_col = 0.4585, clipped = 0.000018, hot2 = 20, hot5 = 7, hot20 = 0 }
+g450 = { mean = 200.139, median = 201.109, noise = 28.9959, noise_frame = 0.4234, noise_row = 12.3424, noise_pixel = 26.2345, dsnu = 8.1550, fpn_row = 1.6496, fpn_col = 0.6449, clipped = 0.000182, hot2 = 20, hot5 = 0, hot20 = 0 }
+g480 = { mean = 178.839, median = 180.219, noise = 40.9556, noise_frame = 0.7319, noise_row = 18.0420, noise_pixel = 36.7602, dsnu = 11.3183, fpn_row = 2.3370, fpn_col = 0.9083, clipped = 0.000587, hot2 = 20, hot5 = 0, hot20 = 0 }
+
+[CAM0.exposure]
+# dark frames, BLKLEVELAUTO off; key = g<gain>_<exposure us>
+g0_29 = { mean = 59.898, median = 59.906, noise = 0.4332, noise_frame = 0.0031, noise_row = 0.0704, noise_pixel = 0.4274, dsnu = 0.0730, fpn_row = 0.0121, fpn_col = 0.0138, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g0_962 = { mean = 59.900, median = 59.922, noise = 0.4339, noise_frame = 0.0030, noise_row = 0.0714, noise_pixel = 0.4280, dsnu = 0.0727, fpn_row = 0.0124, fpn_col = 0.0137, clipped = 0.000000, hot2 = 21, hot5 = 7, hot20 = 0 }
+g0_3807 = { mean = 59.903, median = 59.922, noise = 0.4345, noise_frame = 0.0033, noise_row = 0.0717, noise_pixel = 0.4286, dsnu = 0.0720, fpn_row = 0.0118, fpn_col = 0.0135, clipped = 0.000000, hot2 = 21, hot5 = 7, hot20 = 0 }
+g0_15999 = { mean = 59.914, median = 59.922, noise = 0.4356, noise_frame = 0.0038, noise_row = 0.0719, noise_pixel = 0.4296, dsnu = 0.0707, fpn_row = 0.0111, fpn_col = 0.0125, clipped = 0.000000, hot2 = 36, hot5 = 9, hot20 = 0 }
+g0_100000 = { mean = 59.989, median = 60.000, noise = 0.4446, noise_frame = 0.0031, noise_row = 0.0730, noise_pixel = 0.4386, dsnu = 0.1158, fpn_row = 0.0185, fpn_col = 0.0088, clipped = 0.000000, hot2 = 562, hot5 = 58, hot20 = 3 }
+g0_195000 = { mean = 60.075, median = 60.062, noise = 0.4607, noise_frame = 0.0037, noise_row = 0.0738, noise_pixel = 0.4547, dsnu = 0.2048, fpn_row = 0.0285, fpn_col = 0.0143, clipped = 0.000000, hot2 = 1056, hot5 = 141, hot20 = 17 }
+g240_29 = { mean = 55.176, median = 55.266, noise = 2.5982, noise_frame = 0.0378, noise_row = 1.1229, noise_pixel = 2.3427, dsnu = 0.7955, fpn_row = 0.1492, fpn_col = 0.0591, clipped = 0.000000, hot2 = 20, hot5 = 7, hot20 = 0 }
+g240_962 = { mean = 55.195, median = 55.281, noise = 2.6166, noise_frame = 0.0397, noise_row = 1.1547, noise_pixel = 2.3477, dsnu = 0.7941, fpn_row = 0.1560, fpn_col = 0.0581, clipped = 0.000000, hot2 = 21, hot5 = 7, hot20 = 0 }
+g240_3807 = { mean = 55.236, median = 55.312, noise = 2.6154, noise_frame = 0.0411, noise_row = 1.1250, noise_pixel = 2.3607, dsnu = 0.7966, fpn_row = 0.1580, fpn_col = 0.0574, clipped = 0.000000, hot2 = 21, hot5 = 7, hot20 = 0 }
+g240_15999 = { mean = 55.382, median = 55.453, noise = 2.6810, noise_frame = 0.0438, noise_row = 1.1614, noise_pixel = 2.4160, dsnu = 0.8303, fpn_row = 0.1507, fpn_col = 0.0562, clipped = 0.000000, hot2 = 33, hot5 = 8, hot20 = 0 }
+g240_100000 = { mean = 56.334, median = 56.312, noise = 2.9489, noise_frame = 0.0388, noise_row = 1.1413, noise_pixel = 2.7188, dsnu = 1.7192, fpn_row = 0.3215, fpn_col = 0.0723, clipped = 0.000000, hot2 = 543, hot5 = 61, hot20 = 3 }
+g240_195000 = { mean = 57.430, median = 57.312, noise = 3.2320, noise_frame = 0.0409, noise_row = 1.1085, noise_pixel = 3.0356, dsnu = 2.8621, fpn_row = 0.3858, fpn_col = 0.1274, clipped = 0.000001, hot2 = 1044, hot5 = 140, hot20 = 17 }
+
+[CAM0.blklevelauto]
+# 600 frame means at 60 fps, 1 line; peak = strongest DFT component (Hz, amplitude); above 30 Hz aliases
+g0_on = { mean = 59.898, sd = 0.0031, pp = 0.021, drift = -0.000, peak_hz = 28.10, peak_amp = 0.0006 }
+g0_off = { mean = 59.899, sd = 0.0033, pp = 0.025, drift = -0.000, peak_hz = 25.60, peak_amp = 0.0006 }
+g120_on = { mean = 59.843, sd = 0.0105, pp = 0.064, drift = 0.000, peak_hz = 17.20, peak_amp = 0.0020 }
+g120_off = { mean = 58.849, sd = 0.0099, pp = 0.066, drift = -0.001, peak_hz = 26.90, peak_amp = 0.0019 }
+g240_on = { mean = 59.091, sd = 0.1681, pp = 1.210, drift = -0.056, peak_hz = 0.10, peak_amp = 0.0551 }
+g240_off = { mean = 55.176, sd = 0.0387, pp = 0.247, drift = -0.003, peak_hz = 13.70, peak_amp = 0.0073 }
+g300_on = { mean = 58.594, sd = 0.5027, pp = 2.384, drift = 0.369, peak_hz = 0.20, peak_amp = 0.3721 }
+g300_off = { mean = 50.332, sd = 0.0763, pp = 0.444, drift = -0.021, peak_hz = 0.10, peak_amp = 0.0174 }
+g360_on = { mean = 56.689, sd = 1.0958, pp = 5.433, drift = 1.164, peak_hz = 0.10, peak_amp = 0.9116 }
+g360_off = { mean = 40.791, sd = 0.1428, pp = 0.937, drift = 0.001, peak_hz = 24.90, peak_amp = 0.0269 }
+g480_on = { mean = 54.663, sd = 1.8421, pp = 9.561, drift = -2.614, peak_hz = 0.10, peak_amp = 1.6535 }
+g480_off = { mean = 10.416, sd = 0.2745, pp = 1.828, drift = -0.067, peak_hz = 0.40, peak_amp = 0.0942 }
+
+[CAM0.end]
+temperature_end_c = 48.7
+frames = 11725
+dropped = 0
+missed = 22
+vi_errors = 0
+
+# ---------------- CAM1
+[CAM1]
+frames_per_point = 64
+blklevelauto_driver = 1
+blklevel_driver = 60
+temperature_start_c = 48.4
+light_check_24db = { one_line = 55.288, lines = 1079, long = 55.462, diff = 0.174 }  # BLKLEVELAUTO off
+
+[CAM1.blklevel]
+# gain 0, 1 line: register -> measured mean
+r60 = 59.876
+r128 = 127.879
+r256 = 255.878
+
+[CAM1.gain_sweep]
+# 1 line, BLKLEVEL 0x3c, BLKLEVELAUTO on; key = gain in 0.1 dB
+g0 = { mean = 59.878, median = 59.891, noise = 0.4540, noise_frame = 0.0032, noise_row = 0.0779, noise_pixel = 0.4473, dsnu = 0.0893, fpn_row = 0.0108, fpn_col = 0.0126, clipped = 0.000000, hot2 = 14, hot5 = 8, hot20 = 1 }
+g30 = { mean = 59.683, median = 59.688, noise = 0.5277, noise_frame = 0.0040, noise_row = 0.1056, noise_pixel = 0.5170, dsnu = 0.1159, fpn_row = 0.0145, fpn_col = 0.0127, clipped = 0.000000, hot2 = 14, hot5 = 8, hot20 = 1 }
+g60 = { mean = 59.507, median = 59.516, noise = 0.6045, noise_frame = 0.0053, noise_row = 0.1523, noise_pixel = 0.5850, dsnu = 0.1492, fpn_row = 0.0217, fpn_col = 0.0112, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g90 = { mean = 60.236, median = 60.250, noise = 0.7201, noise_frame = 0.0073, noise_row = 0.2147, noise_pixel = 0.6873, dsnu = 0.2051, fpn_row = 0.0282, fpn_col = 0.0152, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g120 = { mean = 59.854, median = 59.875, noise = 0.9110, noise_frame = 0.0101, noise_row = 0.3236, noise_pixel = 0.8515, dsnu = 0.2854, fpn_row = 0.0405, fpn_col = 0.0196, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g150 = { mean = 59.907, median = 59.938, noise = 1.2644, noise_frame = 0.5082, noise_row = 0.4455, noise_pixel = 1.0686, dsnu = 0.3958, fpn_row = 0.0585, fpn_col = 0.0245, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g180 = { mean = 59.842, median = 59.875, noise = 1.5813, noise_frame = 0.4186, noise_row = 0.6731, noise_pixel = 1.3682, dsnu = 0.5599, fpn_row = 0.0871, fpn_col = 0.0305, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g210 = { mean = 59.605, median = 59.656, noise = 2.0106, noise_frame = 0.0231, noise_row = 0.9214, noise_pixel = 1.7869, dsnu = 0.7961, fpn_row = 0.1151, fpn_col = 0.0414, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g240 = { mean = 59.669, median = 59.750, noise = 2.7260, noise_frame = 0.5103, noise_row = 1.2716, noise_pixel = 2.3566, dsnu = 1.0768, fpn_row = 0.1705, fpn_col = 0.0574, clipped = 0.000001, hot2 = 13, hot5 = 8, hot20 = 1 }
+g270 = { mean = 60.053, median = 60.156, noise = 3.7902, noise_frame = 0.3901, noise_row = 1.7864, noise_pixel = 3.3200, dsnu = 1.3111, fpn_row = 0.2359, fpn_col = 0.0777, clipped = 0.000001, hot2 = 14, hot5 = 8, hot20 = 1 }
+g300 = { mean = 57.128, median = 57.281, noise = 5.3469, noise_frame = 0.3503, noise_row = 2.5767, noise_pixel = 4.6719, dsnu = 1.6879, fpn_row = 0.3346, fpn_col = 0.1074, clipped = 0.000010, hot2 = 13, hot5 = 8, hot20 = 1 }
+g330 = { mean = 56.432, median = 56.641, noise = 7.6045, noise_frame = 0.3240, noise_row = 3.6482, noise_pixel = 6.6644, dsnu = 2.2799, fpn_row = 0.4883, fpn_col = 0.1527, clipped = 0.000105, hot2 = 14, hot5 = 8, hot20 = 1 }
+g360 = { mean = 56.524, median = 56.812, noise = 10.5861, noise_frame = 0.4275, noise_row = 5.0173, noise_pixel = 9.3117, dsnu = 3.1098, fpn_row = 0.6651, fpn_col = 0.2125, clipped = 0.000369, hot2 = 14, hot5 = 8, hot20 = 0 }
+g390 = { mean = 53.482, median = 53.891, noise = 15.0873, noise_frame = 0.4142, noise_row = 7.4495, noise_pixel = 13.1133, dsnu = 4.3057, fpn_row = 1.0016, fpn_col = 0.3003, clipped = 0.000984, hot2 = 13, hot5 = 8, hot20 = 0 }
+g420 = { mean = 53.455, median = 54.016, noise = 20.9379, noise_frame = 0.4772, noise_row = 10.0870, noise_pixel = 18.3418, dsnu = 5.9283, fpn_row = 1.3062, fpn_col = 0.4131, clipped = 0.007121, hot2 = 13, hot5 = 8, hot20 = 0 }
+g450 = { mean = 48.096, median = 48.688, noise = 28.3475, noise_frame = 0.6077, noise_row = 13.7462, noise_pixel = 24.7841, dsnu = 7.8017, fpn_row = 1.8327, fpn_col = 0.5383, clipped = 0.043211, hot2 = 13, hot5 = 8, hot20 = 0 }
+g480 = { mean = 55.530, median = 56.156, noise = 38.3763, noise_frame = 0.5586, noise_row = 18.4158, noise_pixel = 33.6644, dsnu = 10.2892, fpn_row = 2.5001, fpn_col = 0.7046, clipped = 0.085790, hot2 = 13, hot5 = 0, hot20 = 0 }
+
+[CAM1.gain_sweep_blk256]
+# BLKLEVEL 0x100 so that noise does not clip at 0
+g330 = { mean = 252.786, median = 253.000, noise = 7.6161, noise_frame = 0.7678, noise_row = 3.6552, noise_pixel = 6.6373, dsnu = 2.2187, fpn_row = 0.4743, fpn_col = 0.1505, clipped = 0.000001, hot2 = 14, hot5 = 8, hot20 = 0 }
+g360 = { mean = 256.142, median = 256.422, noise = 10.8056, noise_frame = 0.8715, noise_row = 5.2148, noise_pixel = 9.4238, dsnu = 3.0889, fpn_row = 0.7102, fpn_col = 0.2149, clipped = 0.000001, hot2 = 13, hot5 = 8, hot20 = 0 }
+g390 = { mean = 253.650, median = 254.062, noise = 15.2464, noise_frame = 0.4876, noise_row = 7.5215, noise_pixel = 13.2530, dsnu = 4.2591, fpn_row = 0.9870, fpn_col = 0.3019, clipped = 0.000001, hot2 = 13, hot5 = 8, hot20 = 0 }
+g420 = { mean = 249.668, median = 250.266, noise = 21.4175, noise_frame = 0.3086, noise_row = 10.4206, noise_pixel = 18.7089, dsnu = 5.8990, fpn_row = 1.3576, fpn_col = 0.4246, clipped = 0.000007, hot2 = 13, hot5 = 8, hot20 = 0 }
+g450 = { mean = 209.041, median = 209.906, noise = 30.0011, noise_frame = 1.2180, noise_row = 14.2409, noise_pixel = 26.3776, dsnu = 8.2066, fpn_row = 1.9455, fpn_col = 0.5945, clipped = 0.000140, hot2 = 13, hot5 = 0, hot20 = 0 }
+g480 = { mean = 241.961, median = 243.203, noise = 42.4595, noise_frame = 1.1580, noise_row = 20.4570, noise_pixel = 37.1885, dsnu = 11.3900, fpn_row = 2.7571, fpn_col = 0.8397, clipped = 0.000257, hot2 = 13, hot5 = 0, hot20 = 0 }
+
+[CAM1.gain_sweep_auto_off]
+# 1 line, BLKLEVEL 0x3c, BLKLEVELAUTO off; key = gain in 0.1 dB
+g0 = { mean = 59.878, median = 59.891, noise = 0.4539, noise_frame = 0.0033, noise_row = 0.0778, noise_pixel = 0.4472, dsnu = 0.0893, fpn_row = 0.0107, fpn_col = 0.0126, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g30 = { mean = 59.686, median = 59.688, noise = 0.5278, noise_frame = 0.0036, noise_row = 0.1068, noise_pixel = 0.5168, dsnu = 0.1154, fpn_row = 0.0149, fpn_col = 0.0125, clipped = 0.000000, hot2 = 14, hot5 = 8, hot20 = 1 }
+g60 = { mean = 59.508, median = 59.516, noise = 0.6049, noise_frame = 0.0050, noise_row = 0.1542, noise_pixel = 0.5849, dsnu = 0.1486, fpn_row = 0.0210, fpn_col = 0.0111, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g90 = { mean = 59.218, median = 59.234, noise = 0.7221, noise_frame = 0.0061, noise_row = 0.2213, noise_pixel = 0.6873, dsnu = 0.2059, fpn_row = 0.0298, fpn_col = 0.0152, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g120 = { mean = 58.861, median = 58.875, noise = 0.9113, noise_frame = 0.0086, noise_row = 0.3247, noise_pixel = 0.8515, dsnu = 0.2881, fpn_row = 0.0423, fpn_col = 0.0196, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g150 = { mean = 58.365, median = 58.391, noise = 1.1686, noise_frame = 0.0132, noise_row = 0.4723, noise_pixel = 1.0688, dsnu = 0.4033, fpn_row = 0.0610, fpn_col = 0.0245, clipped = 0.000000, hot2 = 14, hot5 = 8, hot20 = 1 }
+g180 = { mean = 57.685, median = 57.719, noise = 1.5260, noise_frame = 0.0165, noise_row = 0.6743, noise_pixel = 1.3688, dsnu = 0.5674, fpn_row = 0.0854, fpn_col = 0.0306, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g210 = { mean = 56.692, median = 56.750, noise = 2.0240, noise_frame = 0.0220, noise_row = 0.9491, noise_pixel = 1.7876, dsnu = 0.7980, fpn_row = 0.1282, fpn_col = 0.0414, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g240 = { mean = 55.286, median = 55.359, noise = 2.7211, noise_frame = 0.0332, noise_row = 1.3587, noise_pixel = 2.3574, dsnu = 1.0808, fpn_row = 0.1785, fpn_col = 0.0576, clipped = 0.000001, hot2 = 13, hot5 = 8, hot20 = 1 }
+g270 = { mean = 53.302, median = 53.406, noise = 3.8172, noise_frame = 0.0531, noise_row = 1.8624, noise_pixel = 3.3316, dsnu = 1.3199, fpn_row = 0.2390, fpn_col = 0.0779, clipped = 0.000001, hot2 = 13, hot5 = 8, hot20 = 1 }
+g300 = { mean = 50.534, median = 50.688, noise = 5.3976, noise_frame = 0.0763, noise_row = 2.6309, noise_pixel = 4.7123, dsnu = 1.7011, fpn_row = 0.3328, fpn_col = 0.1088, clipped = 0.000029, hot2 = 13, hot5 = 8, hot20 = 1 }
+g330 = { mean = 46.444, median = 46.656, noise = 7.6092, noise_frame = 0.1023, noise_row = 3.6624, noise_pixel = 6.6691, dsnu = 2.2847, fpn_row = 0.4782, fpn_col = 0.1528, clipped = 0.000205, hot2 = 13, hot5 = 8, hot20 = 1 }
+g360 = { mean = 41.222, median = 41.500, noise = 10.7393, noise_frame = 0.1419, noise_row = 5.2935, noise_pixel = 9.3429, dsnu = 3.1342, fpn_row = 0.7142, fpn_col = 0.2142, clipped = 0.000908, hot2 = 13, hot5 = 8, hot20 = 0 }
+g390 = { mean = 33.131, median = 33.516, noise = 14.8314, noise_frame = 0.2016, noise_row = 7.3044, noise_pixel = 12.9064, dsnu = 4.2475, fpn_row = 0.9281, fpn_col = 0.2899, clipped = 0.017212, hot2 = 13, hot5 = 8, hot20 = 0 }
+g420 = { mean = 24.350, median = 24.562, noise = 19.2731, noise_frame = 0.2692, noise_row = 10.3252, noise_pixel = 16.2718, dsnu = 5.1690, fpn_row = 1.3432, fpn_col = 0.3270, clipped = 0.156414, hot2 = 14, hot5 = 8, hot20 = 0 }
+g450 = { mean = 16.191, median = 16.016, noise = 20.8146, noise_frame = 0.3502, noise_row = 10.8291, noise_pixel = 17.7724, dsnu = 5.3065, fpn_row = 1.2925, fpn_col = 0.3075, clipped = 0.402836, hot2 = 13, hot5 = 8, hot20 = 0 }
+g480 = { mean = 11.916, median = 11.375, noise = 22.1337, noise_frame = 0.3622, noise_row = 10.6401, noise_pixel = 19.4051, dsnu = 5.5174, fpn_row = 1.3943, fpn_col = 0.2976, clipped = 0.664362, hot2 = 13, hot5 = 0, hot20 = 0 }
+
+[CAM1.gain_sweep_auto_off_blk256]
+# BLKLEVEL 0x100 so that noise does not clip at 0
+g330 = { mean = 242.434, median = 242.641, noise = 7.7483, noise_frame = 0.1100, noise_row = 3.9125, noise_pixel = 6.6870, dsnu = 2.2412, fpn_row = 0.5237, fpn_col = 0.1534, clipped = 0.000001, hot2 = 13, hot5 = 8, hot20 = 0 }
+g360 = { mean = 237.120, median = 237.438, noise = 10.8485, noise_frame = 0.1436, noise_row = 5.3659, noise_pixel = 9.4275, dsnu = 3.0873, fpn_row = 0.6900, fpn_col = 0.2127, clipped = 0.000001, hot2 = 13, hot5 = 8, hot20 = 0 }
+g390 = { mean = 228.807, median = 229.234, noise = 15.2014, noise_frame = 0.1806, noise_row = 7.4154, noise_pixel = 13.2688, dsnu = 4.2650, fpn_row = 0.9777, fpn_col = 0.3020, clipped = 0.000001, hot2 = 13, hot5 = 8, hot20 = 0 }
+g420 = { mean = 218.262, median = 218.859, noise = 21.3531, noise_frame = 0.2958, noise_row = 10.4010, noise_pixel = 18.6463, dsnu = 5.8955, fpn_row = 1.3838, fpn_col = 0.4206, clipped = 0.000016, hot2 = 13, hot5 = 8, hot20 = 0 }
+g450 = { mean = 201.089, median = 201.953, noise = 30.4048, noise_frame = 0.4353, noise_row = 15.0512, noise_pixel = 26.4144, dsnu = 8.2262, fpn_row = 2.0738, fpn_col = 0.5969, clipped = 0.000174, hot2 = 13, hot5 = 0, hot20 = 0 }
+g480 = { mean = 180.246, median = 181.453, noise = 42.9986, noise_frame = 0.7022, noise_row = 21.8227, noise_pixel = 37.0426, dsnu = 11.3778, fpn_row = 2.7755, fpn_col = 0.8259, clipped = 0.000559, hot2 = 13, hot5 = 0, hot20 = 0 }
+
+[CAM1.exposure]
+# dark frames, BLKLEVELAUTO off; key = g<gain>_<exposure us>
+g0_29 = { mean = 59.878, median = 59.891, noise = 0.4546, noise_frame = 0.0030, noise_row = 0.0806, noise_pixel = 0.4474, dsnu = 0.0895, fpn_row = 0.0110, fpn_col = 0.0126, clipped = 0.000000, hot2 = 13, hot5 = 8, hot20 = 1 }
+g0_962 = { mean = 59.880, median = 59.891, noise = 0.4541, noise_frame = 0.0032, noise_row = 0.0797, noise_pixel = 0.4471, dsnu = 0.0896, fpn_row = 0.0110, fpn_col = 0.0125, clipped = 0.000000, hot2 = 14, hot5 = 8, hot20 = 1 }
+g0_3807 = { mean = 59.882, median = 59.891, noise = 0.4542, noise_frame = 0.0031, noise_row = 0.0793, noise_pixel = 0.4472, dsnu = 0.0899, fpn_row = 0.0113, fpn_col = 0.0123, clipped = 0.000000, hot2 = 16, hot5 = 9, hot20 = 1 }
+g0_15999 = { mean = 59.895, median = 59.906, noise = 0.4551, noise_frame = 0.0037, noise_row = 0.0809, noise_pixel = 0.4478, dsnu = 0.0921, fpn_row = 0.0113, fpn_col = 0.0115, clipped = 0.000000, hot2 = 24, hot5 = 11, hot20 = 2 }
+g0_100000 = { mean = 59.963, median = 59.938, noise = 0.4602, noise_frame = 0.0031, noise_row = 0.0777, noise_pixel = 0.4536, dsnu = 0.1914, fpn_row = 0.0222, fpn_col = 0.0095, clipped = 0.000000, hot2 = 363, hot5 = 51, hot20 = 8 }
+g0_195000 = { mean = 60.045, median = 60.062, noise = 0.4723, noise_frame = 0.0049, noise_row = 0.0815, noise_pixel = 0.4652, dsnu = 0.3555, fpn_row = 0.0288, fpn_col = 0.0149, clipped = 0.000000, hot2 = 922, hot5 = 139, hot20 = 18 }
+g240_29 = { mean = 55.285, median = 55.359, noise = 2.7016, noise_frame = 0.0341, noise_row = 1.3172, noise_pixel = 2.3584, dsnu = 1.0812, fpn_row = 0.1703, fpn_col = 0.0574, clipped = 0.000001, hot2 = 14, hot5 = 8, hot20 = 1 }
+g240_962 = { mean = 55.282, median = 55.359, noise = 2.7287, noise_frame = 0.0430, noise_row = 1.3650, noise_pixel = 2.3624, dsnu = 1.0832, fpn_row = 0.1813, fpn_col = 0.0565, clipped = 0.000001, hot2 = 13, hot5 = 8, hot20 = 1 }
+g240_3807 = { mean = 55.324, median = 55.391, noise = 2.7635, noise_frame = 0.0376, noise_row = 1.4129, noise_pixel = 2.3747, dsnu = 1.0887, fpn_row = 0.1906, fpn_col = 0.0566, clipped = 0.000001, hot2 = 16, hot5 = 9, hot20 = 1 }
+g240_15999 = { mean = 55.462, median = 55.531, noise = 2.7942, noise_frame = 0.0347, noise_row = 1.3912, noise_pixel = 2.4230, dsnu = 1.1755, fpn_row = 0.1830, fpn_col = 0.0565, clipped = 0.000001, hot2 = 24, hot5 = 11, hot20 = 2 }
+g240_100000 = { mean = 56.289, median = 56.250, noise = 3.0024, noise_frame = 0.0303, noise_row = 1.3482, noise_pixel = 2.6825, dsnu = 2.0015, fpn_row = 0.3665, fpn_col = 0.0758, clipped = 0.000001, hot2 = 289, hot5 = 48, hot20 = 8 }
+g240_195000 = { mean = 57.236, median = 57.188, noise = 3.2325, noise_frame = 0.0327, noise_row = 1.2936, noise_pixel = 2.9622, dsnu = 3.0126, fpn_row = 0.3889, fpn_col = 0.1262, clipped = 0.000002, hot2 = 922, hot5 = 136, hot20 = 17 }
+
+[CAM1.blklevelauto]
+# 600 frame means at 60 fps, 1 line; peak = strongest DFT component (Hz, amplitude); above 30 Hz aliases
+g0_on = { mean = 59.879, sd = 0.0034, pp = 0.023, drift = 0.001, peak_hz = 30.00, peak_amp = 0.0007 }
+g0_off = { mean = 59.880, sd = 0.0035, pp = 0.021, drift = 0.001, peak_hz = 30.00, peak_amp = 0.0010 }
+g120_on = { mean = 59.856, sd = 0.0101, pp = 0.071, drift = -0.000, peak_hz = 23.00, peak_amp = 0.0023 }
+g120_off = { mean = 58.863, sd = 0.0096, pp = 0.054, drift = -0.001, peak_hz = 11.10, peak_amp = 0.0018 }
+g240_on = { mean = 59.419, sd = 0.4337, pp = 1.220, drift = 0.066, peak_hz = 0.20, peak_amp = 0.3497 }
+g240_off = { mean = 55.287, sd = 0.0384, pp = 0.239, drift = -0.007, peak_hz = 12.40, peak_amp = 0.0062 }
+g300_on = { mean = 58.988, sd = 0.4434, pp = 1.392, drift = -0.055, peak_hz = 0.20, peak_amp = 0.4246 }
+g300_off = { mean = 50.543, sd = 0.0756, pp = 0.461, drift = -0.000, peak_hz = 24.80, peak_amp = 0.0153 }
+g360_on = { mean = 57.199, sd = 0.3598, pp = 1.453, drift = 0.069, peak_hz = 0.20, peak_amp = 0.2335 }
+g360_off = { mean = 41.255, sd = 0.1557, pp = 0.930, drift = -0.006, peak_hz = 8.50, peak_amp = 0.0276 }
+g480_on = { mean = 52.228, sd = 1.1479, pp = 5.386, drift = -0.118, peak_hz = 0.10, peak_amp = 1.2310 }
+g480_off = { mean = 11.405, sd = 0.2907, pp = 1.870, drift = 0.040, peak_hz = 0.30, peak_amp = 0.0763 }
+
+[CAM1.end]
+temperature_end_c = 49.0
+frames = 11772
+dropped = 0
+missed = 22
+vi_errors = 0

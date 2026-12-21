@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Two Inno-Maker CAM-IMX296Mono-GS cameras on the Jetson Orin Nano developer
+ * kit (P3768 carrier): CAM0 = J20, CAM1 = J21.
+ *
+ * Derived from NVIDIA's tegra234-p3767-camera-p3768-imx219-dual.dtbo (shipped
+ * in /boot by JetPack), which defines the board wiring:
+ *   CAM0: cam_i2cmux channel 0, NVCSI serial_b (port-index 1), lane_polarity 6,
+ *         reset/enable PH.06.
+ *   CAM1: cam_i2cmux channel 1, NVCSI serial_c (port-index 2), PAC.00.
+ *   I2C mux: i2c-mux-gpio on cam_i2c, select PCC.03 (low = CAM0).
+ *   gpio-hog driving PH.03 low ("cam0-rst"), kept as NVIDIA has it.
+ *
+ * Sensor side (see README learnings and kernel/nv_imx296.c):
+ *   - 1 data lane, non-continuous clock (Raspberry Pi imx296 overlay),
+ *     ~1188 Mbps -> pix_clk_hz = 1188e6 / 10 bits = 118.8 MHz.
+ *   - 54 MHz INCK oscillator on the module; Tegra supplies no MCLK.
+ *   - Line = HMAX 1100 / 74.25 MHz = 14.815 us = 1760 pixel clocks.
+ *   - NVIDIA's framework has no mono format, so the sensor is declared as
+ *     RAW10 Bayer RGGB; the CSI-2 data type is RAW10 either way.
+ *   - Control units: gain in 0.1 dB (0..480), exposure in us, frame rate in
+ *     micro-fps.
+ *
+ * Build: dt/build.sh (cpp + dtc -@). Install: docs/install.md.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/tegra234-gpio.h>
+
+#define IMX296_MODE0(sinterface, polarity)				\
+	mode0 {								\
+		mclk_khz = "54000";					\
+		num_lanes = "1";					\
+		tegra_sinterface = sinterface;				\
+		lane_polarity = polarity;				\
+		phy_mode = "DPHY";					\
+		discontinuous_clk = "yes";				\
+		dpcm_enable = "false";					\
+		cil_settletime = "0";					\
+		active_w = "1456";					\
+		active_h = "1088";					\
+		mode_type = "bayer";					\
+		pixel_phase = "rggb";					\
+		csi_pixel_bit_depth = "10";				\
+		readout_orientation = "0";				\
+		line_length = "1760";					\
+		inherent_gain = "1";					\
+		mclk_multiplier = "2.2";				\
+		pix_clk_hz = "118800000";				\
+		gain_factor = "10";					\
+		framerate_factor = "1000000";				\
+		exposure_factor = "1000000";				\
+		min_gain_val = "0";					\
+		max_gain_val = "480";					\
+		step_gain_val = "1";					\
+		default_gain = "0";					\
+		min_hdr_ratio = "1";					\
+		max_hdr_ratio = "1";					\
+		min_framerate = "1000000";				\
+		max_framerate = "60000000";				\
+		step_framerate = "1";					\
+		default_framerate = "60000000";				\
+		min_exp_time = "29";					\
+		max_exp_time = "1000000";				\
+		step_exp_time = "1";					\
+		default_exp_time = "10000";				\
+		embedded_metadata_height = "2";				\
+	}
+
+/ {
+	overlay-name = "Camera IMX296 Dual (Inno-Maker CAM-IMX296Mono-GS)";
+	jetson-header-name = "Jetson 22pin CSI Connector";
+	compatible = "nvidia,p3768-0000+p3767-0000",
+		     "nvidia,p3768-0000+p3767-0001",
+		     "nvidia,p3768-0000+p3767-0003",
+		     "nvidia,p3768-0000+p3767-0004",
+		     "nvidia,p3768-0000+p3767-0005",
+		     "nvidia,p3768-0000+p3767-0000-super",
+		     "nvidia,p3768-0000+p3767-0001-super",
+		     "nvidia,p3768-0000+p3767-0003-super",
+		     "nvidia,p3768-0000+p3767-0004-super",
+		     "nvidia,p3768-0000+p3767-0005-super";
+
+	fragment-camera@0 {
+		target-path = "/";
+		__overlay__ {
+			tegra-capture-vi {
+				num-channels = <2>;
+				ports {
+					#address-cells = <1>;
+					#size-cells = <0>;
+					port@0 {
+						reg = <0>;
+						imx296_vi_in0: endpoint {
+							port-index = <1>;
+							bus-width = <1>;
+							remote-endpoint = <&imx296_csi_out0>;
+						};
+					};
+					port@1 {
+						reg = <1>;
+						imx296_vi_in1: endpoint {
+							port-index = <2>;
+							bus-width = <1>;
+							remote-endpoint = <&imx296_csi_out1>;
+						};
+					};
+				};
+			};
+
+			bus@0 {
+				host1x@13e00000 {
+					nvcsi@15a00000 {
+						num-channels = <2>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						channel@0 {
+							reg = <0>;
+							ports {
+								#address-cells = <1>;
+								#size-cells = <0>;
+								port@0 {
+									reg = <0>;
+									imx296_csi_in0: endpoint@0 {
+										port-index = <1>;
+										bus-width = <1>;
+										remote-endpoint = <&imx296_out0>;
+									};
+								};
+								port@1 {
+									reg = <1>;
+									imx296_csi_out0: endpoint@1 {
+										remote-endpoint = <&imx296_vi_in0>;
+									};
+								};
+							};
+						};
+						channel@1 {
+							reg = <1>;
+							ports {
+								#address-cells = <1>;
+								#size-cells = <0>;
+								port@0 {
+									reg = <0>;
+									imx296_csi_in1: endpoint@2 {
+										port-index = <2>;
+										bus-width = <1>;
+										remote-endpoint = <&imx296_out1>;
+									};
+								};
+								port@1 {
+									reg = <1>;
+									imx296_csi_out1: endpoint@3 {
+										remote-endpoint = <&imx296_vi_in1>;
+									};
+								};
+							};
+						};
+					};
+				};
+
+				cam_i2cmux {
+					#address-cells = <1>;
+					#size-cells = <0>;
+					i2c@0 {
+						#address-cells = <1>;
+						#size-cells = <0>;
+						imx296_cam0: imx296_a@1a {
+							compatible = "sony,imx296";
+							reg = <0x1a>;
+							physical_w = "5.023";
+							physical_h = "3.754";
+							sensor_model = "imx296";
+							use_sensor_mode_id = "true";
+
+							IMX296_MODE0("serial_b", "6");
+
+							ports {
+								#address-cells = <1>;
+								#size-cells = <0>;
+								port@0 {
+									reg = <0>;
+									imx296_out0: endpoint {
+										port-index = <1>;
+										bus-width = <1>;
+										remote-endpoint = <&imx296_csi_in0>;
+									};
+								};
+							};
+						};
+					};
+					i2c@1 {
+						#address-cells = <1>;
+						#size-cells = <0>;
+						imx296_cam1: imx296_c@1a {
+							compatible = "sony,imx296";
+							reg = <0x1a>;
+							physical_w = "5.023";
+							physical_h = "3.754";
+							sensor_model = "imx296";
+							use_sensor_mode_id = "true";
+
+							IMX296_MODE0("serial_c", "0");
+
+							ports {
+								#address-cells = <1>;
+								#size-cells = <0>;
+								port@0 {
+									reg = <0>;
+									imx296_out1: endpoint {
+										port-index = <2>;
+										bus-width = <1>;
+										remote-endpoint = <&imx296_csi_in1>;
+									};
+								};
+							};
+						};
+					};
+				};
+			};
+
+			tegra-camera-platform {
+				compatible = "nvidia, tegra-camera-platform";
+				modules {
+					module0 {
+						badge = "imx296_cam0";
+						position = "front";
+						orientation = "1";
+						drivernode0 {
+							pcl_id = "v4l2_sensor";
+							sysfs-device-tree = "/sys/firmware/devicetree/base/bus@0/cam_i2cmux/i2c@0/imx296_a@1a";
+						};
+					};
+					module1 {
+						badge = "imx296_cam1";
+						position = "rear";
+						orientation = "1";
+						drivernode0 {
+							pcl_id = "v4l2_sensor";
+							sysfs-device-tree = "/sys/firmware/devicetree/base/bus@0/cam_i2cmux/i2c@1/imx296_c@1a";
+						};
+					};
+				};
+			};
+		};
+	};
+
+	fragment-camera-imx296@0 {
+		target-path = "/";
+		__overlay__ {
+			bus@0 {
+				cam_i2cmux {
+					status = "okay";
+					compatible = "i2c-mux-gpio";
+					#address-cells = <1>;
+					#size-cells = <0>;
+					i2c-parent = <&cam_i2c>;
+					mux-gpios = <&gpio_aon TEGRA234_AON_GPIO(CC, 3) GPIO_ACTIVE_HIGH>;
+					i2c@0 {
+						status = "okay";
+						reg = <0>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						imx296_a@1a {
+							reset-gpios = <&gpio TEGRA234_MAIN_GPIO(H, 6) GPIO_ACTIVE_HIGH>;
+						};
+					};
+					i2c@1 {
+						status = "okay";
+						reg = <1>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						imx296_c@1a {
+							reset-gpios = <&gpio TEGRA234_MAIN_GPIO(AC, 0) GPIO_ACTIVE_HIGH>;
+						};
+					};
+				};
+
+				gpio@2200000 {
+					camera-control-output-low {
+						gpio-hog;
+						output-low;
+						gpios = <TEGRA234_MAIN_GPIO(H, 3) 0>;
+						label = "cam0-rst";
+					};
+				};
+			};
+		};
+	};
+};

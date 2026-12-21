@@ -1,0 +1,56 @@
+# Checks that need no Jetson or camera. The hardware test (ctest -L hw), the
+# CUDA module, the kernel module and the overlay need the dev kit; run them there
+# (see CONTRIBUTING.md).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: shellcheck
+        run: |
+          shellcheck -S warning setup/install.sh setup/nv_imx296-dkms-sync \
+            kernel/dkms-prebuild.sh dt/build.sh init.sh tools/*.sh tests/*.sh
+      - name: checkpatch (kernel style)
+        env:
+          # Pinned to the kernel series the driver is built against.
+          KREF: v6.8
+        run: |
+          # Two mirrors, with retries: raw.githubusercontent.com rate-limits
+          # (HTTP 429) runners now and then.
+          mirrors="https://raw.githubusercontent.com/torvalds/linux/$KREF/scripts
+                   https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/scripts"
+          mkdir -p /tmp/cp
+          for f in checkpatch.pl spelling.txt const_structs.checkpatch; do
+            ok=
+            for base in $mirrors; do
+              url="$base/$f"
+              case $base in *git.kernel.org*) url="$url?h=$KREF" ;; esac
+              if curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$url" -o "/tmp/cp/$f"; then
+                ok=1; break
+              fi
+            done
+            [ -n "$ok" ] || { echo "could not fetch $f"; exit 1; }
+          done
+          perl /tmp/cp/checkpatch.pl --no-tree -f \
+            kernel/nv_imx296.c kernel/imx296_timing.h kernel/imx296_mode_tbls.h
+
+  build-test:
+    # aarch64, like the Jetson; CUDA-free build with warnings as errors.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+      - name: configure
+        run: cmake -S . -B build -DGS_WITH_CUDA=OFF -DCMAKE_CXX_FLAGS=-Werror
+      - name: build
+        run: cmake --build build -j
+      - name: tests without hardware
+        run: ctest --test-dir build -LE hw --output-on-failure

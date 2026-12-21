@@ -1,0 +1,103 @@
+# imx296_expgain report (still scene, steady light, no lens cap)
+
+# ---------------- CAM0
+[CAM0]
+fps = 57.000
+vmax = 1184
+frames_per_point = 48
+flicker_1ms = { gain_db10 = 205, fps = 57.00, mean = 210.766, sd = 0.1138, mean_60fps = 210.736, sd_60fps = 0.0675 }
+
+[CAM0.exposure]
+# per gain: signal = a + b * lines; t_eff = lines * 14.8148 + 14.26 us
+gain_0 = { a = 59.8718, b_per_line = 0.21423, residual_sd = 0.2319, worst_rel_error = 0.01031, lines_max = 768 }
+gain_120 = { a = 60.3021, b_per_line = 0.84550, residual_sd = 0.1977, worst_rel_error = 0.02056, lines_max = 256 }
+gain_240 = { a = 62.3196, b_per_line = 3.34210, residual_sd = 0.1868, worst_rel_error = 0.02849, lines_max = 64 }
+black_level = 59.672
+exposure_offset_us = 11.701
+offset_fit_residual = 0.0284
+
+[CAM0.gain]
+# measured dB: slopes between two exposures compared at the same line pair; coarse settings chained from 0
+g30 = { measured_db = 2.9860, error_db = -0.0140, lines = [253, 1012], step_db = 2.9860, mean_hi = 367.0, clipped = 0.0002, valid = true }
+g60 = { measured_db = 6.0099, error_db = 0.0099, lines = [179, 716], step_db = 3.0239, mean_hi = 366.0, clipped = 0.0002, valid = true }
+g90 = { measured_db = 9.0226, error_db = 0.0226, lines = [126, 507], step_db = 3.0127, mean_hi = 366.4, clipped = 0.0002, valid = true }
+g120 = { measured_db = 12.0201, error_db = 0.0201, lines = [89, 359], step_db = 2.9975, mean_hi = 365.2, clipped = 0.0002, valid = true }
+g150 = { measured_db = 15.0250, error_db = 0.0250, lines = [63, 254], step_db = 3.0049, mean_hi = 363.9, clipped = 0.0003, valid = true }
+g180 = { measured_db = 18.0128, error_db = 0.0128, lines = [44, 179], step_db = 2.9878, mean_hi = 361.9, clipped = 0.0003, valid = true }
+g210 = { measured_db = 21.0233, error_db = 0.0233, lines = [31, 127], step_db = 3.0105, mean_hi = 362.6, clipped = 0.0006, valid = true }
+g240 = { measured_db = 24.0427, error_db = 0.0427, lines = [22, 89], step_db = 3.0193, mean_hi = 360.7, clipped = 0.0007, valid = true }
+g270 = { measured_db = 27.0509, error_db = 0.0509, lines = [15, 63], step_db = 3.0083, mean_hi = 361.2, clipped = 0.0016, valid = true }
+g300 = { measured_db = 30.0419, error_db = 0.0419, lines = [11, 44], step_db = 2.9910, mean_hi = 356.8, clipped = 0.0019, valid = true }
+g330 = { measured_db = 33.0442, error_db = 0.0442, lines = [7, 31], step_db = 3.0023, mean_hi = 356.4, clipped = 0.0032, valid = false }
+g360 = { measured_db = 36.0349, error_db = 0.0349, lines = [5, 22], step_db = 2.9907, mean_hi = 359.5, clipped = 0.0064, valid = false }
+g390 = { measured_db = 39.0454, error_db = 0.0454, lines = [3, 15], step_db = 3.0105, mean_hi = 351.9, clipped = 0.0062, valid = false }
+g420 = { measured_db = 42.0319, error_db = 0.0319, lines = [2, 10], step_db = 2.9865, mean_hi = 339.7, clipped = 0.0066, valid = false }
+g450 = { measured_db = 44.9999, error_db = -0.0001, lines = [1, 7], step_db = 2.9680, mean_hi = 342.9, clipped = 0.0174, valid = false }
+g480 = { measured_db = 47.9383, error_db = -0.0617, lines = [1, 5], step_db = 2.9384, mean_hi = 355.5, clipped = 0.0550, valid = false }
+g1 = { measured_db = 0.0996, error_db = -0.0004, step_from_0_db = 0.0996 }
+g2 = { measured_db = 0.1979, error_db = -0.0021, step_from_0_db = 0.1979 }
+g3 = { measured_db = 0.2963, error_db = -0.0037, step_from_0_db = 0.2963 }
+g5 = { measured_db = 0.4944, error_db = -0.0056, step_from_0_db = 0.4944 }
+g10 = { measured_db = 0.9890, error_db = -0.0110, step_from_0_db = 0.9890 }
+g241 = { measured_db = 24.1462, error_db = 0.0462, step_from_240_db = 0.1035 }
+g242 = { measured_db = 24.2454, error_db = 0.0454, step_from_240_db = 0.2027 }
+g243 = { measured_db = 24.3424, error_db = 0.0424, step_from_240_db = 0.2997 }
+g245 = { measured_db = 24.5372, error_db = 0.0372, step_from_240_db = 0.4945 }
+g250 = { measured_db = 25.0335, error_db = 0.0335, step_from_240_db = 0.9909 }
+
+[CAM0.stream]
+frames = 7429
+dropped = 0
+missed = 0
+vi_errors = 0
+
+# ---------------- CAM1
+[CAM1]
+fps = 57.000
+vmax = 1184
+frames_per_point = 48
+flicker_1ms = { gain_db10 = 33, fps = 57.00, mean = 104.979, sd = 0.0278, mean_60fps = 104.962, sd_60fps = 0.0143 }
+
+[CAM1.exposure]
+# per gain: signal = a + b * lines; t_eff = lines * 14.8148 + 14.26 us
+gain_0 = { a = 60.0963, b_per_line = 0.46272, residual_sd = 0.1188, worst_rel_error = 0.00878, lines_max = 192 }
+gain_120 = { a = 61.2946, b_per_line = 1.82580, residual_sd = 0.0560, worst_rel_error = 0.00618, lines_max = 48 }
+gain_240 = { a = 66.1798, b_per_line = 7.24741, residual_sd = 0.0154, worst_rel_error = 0.00188, lines_max = 8 }
+black_level = 59.669
+exposure_offset_us = 13.302
+offset_fit_residual = 0.0107
+
+[CAM1.gain]
+# measured dB: slopes between two exposures compared at the same line pair; coarse settings chained from 0
+g30 = { measured_db = 2.9713, error_db = -0.0287, lines = [34, 138], step_db = 2.9713, mean_hi = 150.0, clipped = 0.0000, valid = true }
+g60 = { measured_db = 5.9810, error_db = -0.0190, lines = [24, 97], step_db = 3.0097, mean_hi = 149.1, clipped = 0.0000, valid = true }
+g90 = { measured_db = 9.0195, error_db = 0.0195, lines = [17, 69], step_db = 3.0385, mean_hi = 150.7, clipped = 0.0000, valid = true }
+g120 = { measured_db = 12.0162, error_db = 0.0162, lines = [12, 48], step_db = 2.9967, mean_hi = 149.0, clipped = 0.0000, valid = true }
+g150 = { measured_db = 15.0210, error_db = 0.0210, lines = [8, 34], step_db = 3.0048, mean_hi = 149.1, clipped = 0.0000, valid = true }
+g180 = { measured_db = 18.0136, error_db = 0.0136, lines = [6, 24], step_db = 2.9926, mean_hi = 149.8, clipped = 0.0000, valid = true }
+g210 = { measured_db = 21.0212, error_db = 0.0212, lines = [4, 17], step_db = 3.0076, mean_hi = 151.1, clipped = 0.0000, valid = true }
+g240 = { measured_db = 24.0348, error_db = 0.0348, lines = [2, 11], step_db = 3.0136, mean_hi = 146.0, clipped = 0.0000, valid = true }
+g270 = { measured_db = 27.0408, error_db = 0.0408, lines = [2, 8], step_db = 3.0060, mean_hi = 150.6, clipped = 0.0000, valid = true }
+g300 = { measured_db = 30.0331, error_db = 0.0331, lines = [1, 5], step_db = 2.9923, mean_hi = 143.5, clipped = 0.0000, valid = true }
+g330 = { measured_db = 33.0336, error_db = 0.0336, lines = [1, 4], step_db = 3.0005, mean_hi = 157.8, clipped = 0.0007, valid = true }
+g360 = { measured_db = 35.8248, error_db = -0.1752, lines = [1, 4], step_db = 2.7912, mean_hi = 196.9, clipped = 0.0135, valid = false }
+g390 = { measured_db = 37.9414, error_db = -1.0586, lines = [1, 4], step_db = 2.1166, mean_hi = 241.9, clipped = 0.0543, valid = false }
+g420 = { measured_db = 38.9285, error_db = -3.0715, lines = [1, 4], step_db = 0.9872, mean_hi = 285.1, clipped = 0.1057, valid = false }
+g450 = { measured_db = 39.2139, error_db = -5.7861, lines = [1, 4], step_db = 0.2854, mean_hi = 328.6, clipped = 0.1488, valid = false }
+g480 = { measured_db = 39.4193, error_db = -8.5807, lines = [1, 4], step_db = 0.2054, mean_hi = 375.9, clipped = 0.1872, valid = false }
+g1 = { measured_db = 0.1021, error_db = 0.0021, step_from_0_db = 0.1021 }
+g2 = { measured_db = 0.2001, error_db = 0.0001, step_from_0_db = 0.2001 }
+g3 = { measured_db = 0.2981, error_db = -0.0019, step_from_0_db = 0.2981 }
+g5 = { measured_db = 0.4969, error_db = -0.0031, step_from_0_db = 0.4969 }
+g10 = { measured_db = 0.9897, error_db = -0.0103, step_from_0_db = 0.9897 }
+g241 = { measured_db = 24.1338, error_db = 0.0338, step_from_240_db = 0.0990 }
+g242 = { measured_db = 24.2352, error_db = 0.0352, step_from_240_db = 0.2004 }
+g243 = { measured_db = 24.3298, error_db = 0.0298, step_from_240_db = 0.2950 }
+g245 = { measured_db = 24.5220, error_db = 0.0220, step_from_240_db = 0.4872 }
+g250 = { measured_db = 25.0237, error_db = 0.0237, step_from_240_db = 0.9889 }
+
+[CAM1.stream]
+frames = 6619
+dropped = 0
+missed = 0
+vi_errors = 0
