@@ -14,7 +14,7 @@ name, e.g. `vi-output, nv_imx296 10-001a`.
 
 ## Decision
 
-`FindCameras()` (`src/imx296/discovery.cc`):
+`FindCameras()` (`src/jetson_imx296/imx296/discovery.cc`):
 
 1. reads `/sys/class/video4linux/*/name` and keeps `video*` nodes named
    `vi-output, nv_imx296 <bus>-<addr>`;
@@ -38,7 +38,7 @@ Sysfs and `/dev` roots are parameters so the unit test runs on a fake tree.
 
 - Commits `915677c` (finding), `198fa5c` (discovery).
 - [Learnings: Bring-up on hardware](../learnings.md#bring-up-on-hardware-driver--overlay).
-- [`src/imx296/discovery.h`](../../src/imx296/discovery.h),
+- [`src/jetson_imx296/imx296/discovery.h`](../../src/jetson_imx296/imx296/discovery.h),
   [`tests/imx296_discovery_test.cc`](../../tests/imx296_discovery_test.cc),
   [install.md, step 4](../install.md#4-verify-after-booting-the-imx296-entry).
 - Diagram: [architecture.md, D3](../architecture.md#d3-camera-discovery).

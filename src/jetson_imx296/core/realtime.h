@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
 /// @file realtime.h
 /// @brief Scheduling controls for latency-critical threads (Linux).
@@ -11,12 +11,12 @@
 ///
 /// Device-agnostic and CUDA-free (see README "Design invariants").
 
-#ifndef REALSENSE_CORE_REALTIME_H_
-#define REALSENSE_CORE_REALTIME_H_
+#ifndef JETSON_IMX296_CORE_REALTIME_H_
+#define JETSON_IMX296_CORE_REALTIME_H_
 
 #include <string>
 
-namespace gscam {
+namespace jetson_imx296 {
 
 /// How a thread should be scheduled. The default changes nothing.
 struct ThreadSchedule {
@@ -43,6 +43,6 @@ bool LockProcessMemory(std::string* error);
 /// e.g. "SCHED_FIFO 50, cpus 3".
 std::string DescribeCurrentThread();
 
-}  // namespace gscam
+}  // namespace jetson_imx296
 
-#endif  // REALSENSE_CORE_REALTIME_H_
+#endif  // JETSON_IMX296_CORE_REALTIME_H_

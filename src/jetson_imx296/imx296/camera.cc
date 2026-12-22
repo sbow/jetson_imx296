@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "imx296/camera.h"
+#include "jetson_imx296/imx296/camera.h"
 
 #include <fcntl.h>
 #include <linux/videodev2.h>
@@ -15,7 +15,7 @@
 #include <cstring>
 #include <ctime>
 
-namespace gscam::imx296 {
+namespace jetson_imx296::imx296 {
 namespace {
 
 // Driver control names (nv_imx296 via tegracam, and NVIDIA's VI).
@@ -421,4 +421,4 @@ void Imx296Camera::Run() {
   }
 }
 
-}  // namespace gscam::imx296
+}  // namespace jetson_imx296::imx296

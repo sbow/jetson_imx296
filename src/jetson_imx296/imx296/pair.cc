@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-#include "imx296/pair.h"
+#include "jetson_imx296/imx296/pair.h"
 
 #include <algorithm>
 #include <cmath>
 
-#include "imx296_timing.h"
+#include "jetson_imx296/imx296_timing.h"
 
-namespace gscam::imx296 {
+namespace jetson_imx296::imx296 {
 
 void FramePairer::Push(int cam, const Stamp& stamp,
                        std::vector<MatchedPair>* out) {
@@ -116,4 +116,4 @@ double NominalFramePeriodNs(double fps) {
   return double(vmax) * IMX296_HMAX_DEFAULT * 1e9 / double(IMX296_OP_CLK_HZ);
 }
 
-}  // namespace gscam::imx296
+}  // namespace jetson_imx296::imx296

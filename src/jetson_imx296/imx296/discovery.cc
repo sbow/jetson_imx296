@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "imx296/discovery.h"
+#include "jetson_imx296/imx296/discovery.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -7,7 +7,7 @@
 #include <fstream>
 #include <system_error>
 
-namespace gscam::imx296 {
+namespace jetson_imx296::imx296 {
 namespace fs = std::filesystem;
 namespace {
 
@@ -99,4 +99,4 @@ const char* PortName(int port) {
   }
 }
 
-}  // namespace gscam::imx296
+}  // namespace jetson_imx296::imx296

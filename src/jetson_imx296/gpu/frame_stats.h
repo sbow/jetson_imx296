@@ -1,20 +1,20 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense::cuda -> jetson_imx296::gpu.
 // MIT licence. See README "Provenance". Extended here with the IMX296 RAW10
 // variant (ComputeRaw10*).
 /// @file frame_stats.h
 /// @brief Minimal GPU consumer for 8-bit images: sum, min and max computed by
 /// a CUDA kernel reading the frame in place. Used to verify the zero-GPU-copy
-/// path and to time it. Part of the optional gs_cuda module; no CUDA types in
+/// path and to time it. Part of the optional jetson_imx296_gpu module; no CUDA types in
 /// this header.
 
-#ifndef REALSENSE_CUDA_FRAME_STATS_H_
-#define REALSENSE_CUDA_FRAME_STATS_H_
+#ifndef JETSON_IMX296_GPU_FRAME_STATS_H_
+#define JETSON_IMX296_GPU_FRAME_STATS_H_
 
 #include <cstdint>
 #include <memory>
 #include <string>
 
-namespace gscam::cuda {
+namespace jetson_imx296::gpu {
 
 struct FrameStats {
   uint64_t sum = 0;
@@ -60,6 +60,6 @@ class GpuFrameStats {
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace gscam::cuda
+}  // namespace jetson_imx296::gpu
 
-#endif  // REALSENSE_CUDA_FRAME_STATS_H_
+#endif  // JETSON_IMX296_GPU_FRAME_STATS_H_

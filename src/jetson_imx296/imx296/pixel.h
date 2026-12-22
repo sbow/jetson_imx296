@@ -22,13 +22,13 @@
 ///
 /// CUDA-free (see README "Design invariants").
 
-#ifndef GSCAM_IMX296_PIXEL_H_
-#define GSCAM_IMX296_PIXEL_H_
+#ifndef JETSON_IMX296_IMX296_PIXEL_H_
+#define JETSON_IMX296_IMX296_PIXEL_H_
 
 #include <cstddef>
 #include <cstdint>
 
-namespace gscam::imx296 {
+namespace jetson_imx296::imx296 {
 
 inline constexpr int kRawBits = 10;
 inline constexpr int kWordShift = 16 - kRawBits;  ///< 6
@@ -68,6 +68,6 @@ size_t CountLayoutViolations(const void* src, int width, int height,
 bool WritePgm(const char* path, const void* data, int width, int height,
               size_t stride_bytes, int maxval);
 
-}  // namespace gscam::imx296
+}  // namespace jetson_imx296::imx296
 
-#endif  // GSCAM_IMX296_PIXEL_H_
+#endif  // JETSON_IMX296_IMX296_PIXEL_H_

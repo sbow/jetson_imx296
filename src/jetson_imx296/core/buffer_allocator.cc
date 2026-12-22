@@ -1,10 +1,10 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
-#include "core/buffer_allocator.h"
+#include "jetson_imx296/core/buffer_allocator.h"
 
 #include <cstdlib>
 
-namespace gscam {
+namespace jetson_imx296 {
 namespace {
 constexpr size_t kPage = 4096;
 }  // namespace
@@ -21,4 +21,4 @@ BufferAllocator& DefaultAllocator() {
   return allocator;
 }
 
-}  // namespace gscam
+}  // namespace jetson_imx296

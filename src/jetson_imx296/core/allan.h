@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
 /// @file allan.h
 /// @brief Overlapping Allan deviation of an inertial sensor's output, and the
@@ -25,13 +25,13 @@
 ///
 /// Device-agnostic and CUDA-free (see README "Design invariants").
 
-#ifndef REALSENSE_CORE_ALLAN_H_
-#define REALSENSE_CORE_ALLAN_H_
+#ifndef JETSON_IMX296_CORE_ALLAN_H_
+#define JETSON_IMX296_CORE_ALLAN_H_
 
 #include <cstddef>
 #include <vector>
 
-namespace gscam {
+namespace jetson_imx296 {
 
 /// One point of an Allan deviation curve.
 struct AllanPoint {
@@ -68,6 +68,6 @@ struct NoiseTerms {
 /// where it is closest to +1/2 after it.
 NoiseTerms FitNoiseTerms(const std::vector<AllanPoint>& curve);
 
-}  // namespace gscam
+}  // namespace jetson_imx296
 
-#endif  // REALSENSE_CORE_ALLAN_H_
+#endif  // JETSON_IMX296_CORE_ALLAN_H_

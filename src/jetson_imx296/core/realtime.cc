@@ -1,6 +1,6 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
-#include "core/realtime.h"
+#include "jetson_imx296/core/realtime.h"
 
 #include <pthread.h>
 #include <sched.h>
@@ -9,7 +9,7 @@
 #include <cerrno>
 #include <cstring>
 
-namespace gscam {
+namespace jetson_imx296 {
 
 bool ApplyToCurrentThread(const ThreadSchedule& schedule, std::string* error) {
   std::string errors;
@@ -69,4 +69,4 @@ std::string DescribeCurrentThread() {
   return out;
 }
 
-}  // namespace gscam
+}  // namespace jetson_imx296

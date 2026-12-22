@@ -54,13 +54,13 @@ for the current working method; it is kept up to date with every change.
 - JetPack's `nvidia-l4t-kernel-headers` and `nvidia-l4t-kernel-oot-headers`.
 - `dkms`, `make`, `gcc`, `device-tree-compiler` (for the driver and overlay).
 - `cmake` >= 3.22, a C++20 compiler, `python3` >= 3.11 (TOML check in the
-  tests); optional CUDA (JetPack's) for `gs_cuda`.
+  tests); optional CUDA (JetPack's) for `jetson_imx296_gpu`.
 - `v4l-utils` (`v4l2-ctl`) for the manual checks in `docs/install.md`;
   `i2c-tools` and `gpiod` for `tools/imx296_i2c_probe.sh`.
 
 ## Quick start
 
-    ./init.sh                       # build userspace libraries and tools, run unit tests (-DGS_WITH_CUDA=OFF to skip CUDA)
+    ./init.sh                       # build userspace libraries and tools, run unit tests (-DJETSON_IMX296_WITH_CUDA=OFF to skip CUDA)
     tools/imx296_i2c_probe.sh       # no driver needed: sensor identity, temperature, EEPROM on each port
 
     sudo apt install dkms           # builds the module, and rebuilds it at boot after kernel/JetPack updates
@@ -118,13 +118,13 @@ them):
 
 ## Driver API
 
-`libimx296` (`src/imx296/`, CUDA-free) on top of the `nv_imx296` kernel
+`libimx296` (`src/jetson_imx296/imx296/`, CUDA-free) on top of the `nv_imx296` kernel
 driver and NVIDIA's VI:
 
 ```cpp
-#include "imx296/camera.h"
-#include "imx296/pixel.h"
-namespace im = gscam::imx296;
+#include "jetson_imx296/imx296/camera.h"
+#include "jetson_imx296/imx296/pixel.h"
+namespace im = jetson_imx296::imx296;
 
 std::string err;
 auto cam = im::Imx296Camera::OpenPort(0, &err);   // CAM0 (J20); found by name, not /dev/videoN
@@ -148,7 +148,7 @@ cam->StopStreaming();   // cam->stats(): frames, dropped, missed, error_frames, 
   is the example, ~0.25 ms). The raw word is also a correctly scaled 16-bit
   image (1023 -> 65535), so many consumers need no conversion.
 - **Buffers** are V4L2 USERPTR in cached host memory by default. Pass
-  `gscam::cuda::CudaPinnedAllocator` as `StreamConfig::allocator` and the GPU
+  `jetson_imx296::gpu::CudaPinnedAllocator` as `StreamConfig::allocator` and the GPU
   reads each frame in place via `allocator->DevicePointer(frame.data)`.
 - **Controls** by their v4l2-ctl names: `SetControl("exposure", 5000)`,
   `SetControls(...)`, `GetControls()`, `ListControls()`. Values set while not
@@ -199,7 +199,7 @@ steps, black level and which frame a control change lands on; `--report`,
 black level per gain with the auto servo on and off, temporal noise and its
 row part, DSNU, dark current, hot pixels; `--report`, `--csv`,
 `--verbose` lists the worst pixels; `--driver-check`: the driver's black
-level per gain and on gain steps), `gs_load` (synthetic CPU and memory
+level per gain and on gain steps), `imx296_load` (synthetic CPU and memory
 load, to test capture under load). Shell tools: `tools/imx296_i2c_probe.sh`
 (sensor identity, temperature and EEPROM over I2C with no driver; stock boot
 only) and `tools/imx296_capture_debug.sh` (a short capture with NVIDIA's
@@ -219,8 +219,8 @@ RTCPU/VI tracing on, for diagnosing capture errors; root).
 | `imx296_pair_test` | Frame pairing, offset unwrapping, line fits, the phase-lock controller | nothing |
 | `clock_sync_test`, `allan_test` | Copied core: clock estimation, Allan deviation | nothing |
 | `imx296_model_toml` | `data/imx296/imx296_model.toml` parses (Python `tomllib`) | python3 >= 3.11 |
-| `invariant_cuda_free_libraries` | No CUDA in `gs_core` or `libimx296` (sources and symbols) | `nm` |
-| `gs_cuda_selftest` | Pinned allocator and GPU statistics; skipped (77) without a GPU | CUDA build |
+| `invariant_cuda_free_libraries` | No CUDA in `jetson_imx296_core` or `libimx296` (sources and symbols) | `nm` |
+| `gpu_selftest` | Pinned allocator and GPU statistics; skipped (77) without a GPU | CUDA build |
 | `imx296_hw_test` (label `hw`) | Each camera and both together: format and stride, 60 and 30 fps with no drops, pixel layout, timestamp meaning, gain and exposure landing on the same frame; skips without cameras | both cameras, driver loaded, a lit scene for the last check |
 
 ## Using libimx296 in another project
@@ -230,11 +230,11 @@ subdirectory:
 
 ```cmake
 add_subdirectory(path/to/jetson_imx296 jetson_imx296 EXCLUDE_FROM_ALL)
-target_link_libraries(my_app PRIVATE imx296)   # and gs_cuda for zero-copy GPU access
+target_link_libraries(my_app PRIVATE imx296)   # and jetson_imx296_gpu for zero-copy GPU access
 ```
 
 That builds only the libraries: tests, tools and examples are on by default only
-when this repo is the top-level project (`GS_BUILD_TESTS`, `GS_BUILD_TOOLS`).
+when this repo is the top-level project (`JETSON_IMX296_BUILD_TESTS`, `JETSON_IMX296_BUILD_TOOLS`).
 
 Or install it and use the exported package:
 
@@ -287,9 +287,9 @@ target_link_libraries(my_app PRIVATE jetson_imx296::imx296)
 | `kernel/nv_imx296.c`, `imx296_mode_tbls.h`, `Makefile` | tegracam sensor driver `nv_imx296.ko` (GPL-2.0) |
 | `kernel/imx296_timing.h` | Integer timing math shared by the kernel driver and userspace |
 | `kernel/dkms.conf`, `dkms-prebuild.sh` | DKMS package; the pre-build check skips kernels that no longer match `conftest.h` |
-| `src/core/` | `gs_core`: `BufferAllocator`, `ClockEstimator`, `ThreadSchedule`, Allan deviation (copied, see Provenance) |
-| `src/imx296/` | `libimx296`: discovery, capture and controls (`camera.h`), pixel layout and conversions (`pixel.h`), two-camera pairing (`pair.h`) |
-| `src/cuda/` | `gs_cuda` (optional): CUDA pinned allocator, GPU frame statistics (8-bit and IMX296 RAW10) |
+| `src/jetson_imx296/core/` | `jetson_imx296_core`: `BufferAllocator`, `ClockEstimator`, `ThreadSchedule`, Allan deviation (copied, see Provenance) |
+| `src/jetson_imx296/imx296/` | `libimx296`: discovery, capture and controls (`camera.h`), pixel layout and conversions (`pixel.h`), two-camera pairing (`pair.h`) |
+| `src/jetson_imx296/gpu/` | `jetson_imx296_gpu` (optional): CUDA pinned allocator, GPU frame statistics (8-bit and IMX296 RAW10) |
 | `dt/` | Device-tree overlay source for both cameras, `build.sh` |
 | `setup/install.sh` | Installs the module (DKMS) and overlay, adds or removes the `imx296` boot entry |
 | `setup/nv_imx296-dkms-sync`, `nv_imx296-dkms.service` | Rebuilds and loads the module at boot after kernel or JetPack updates |
@@ -297,7 +297,7 @@ target_link_libraries(my_app PRIVATE jetson_imx296::imx296)
 | `tools/imx296_capture_debug.sh` | Capture with NVIDIA's RTCPU/VI trace on, saved with `dmesg` (root) |
 | `tools/imx296_info.cc`, `tools/imx296_stream.cc`, `tools/imx296_pair.cc`, `tools/imx296_steer.cc`, `tools/imx296_expgain.cc`, `tools/imx296_dark.cc` | Camera and control listing; streaming measurements; two-camera timing; phase steering and lock; exposure, gain and control latency; dark frames |
 | `tools/sensor_i2c.h` | Sensor register reads and writes over `/dev/i2c-N` while streaming, for registers the driver has no control for |
-| `tools/gs_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
+| `tools/imx296_load.cc`, `tools/load_generator.*` | Synthetic CPU and memory load |
 | `tools/plots/plot_reports.py` | Plots the reports in `data/imx296/reports/` into `docs/images/` (matplotlib) |
 | `tests/` | Unit tests and the CUDA-free invariant check (`ctest -LE hw`); hardware smoke test (`ctest -L hw`) |
 | `data/imx296/` | Measured device model; `registers/` power-on register dumps; `reports/` tool reports behind it (see `reports/README.md`) |
@@ -309,13 +309,13 @@ target_link_libraries(my_app PRIVATE jetson_imx296::imx296)
 ## Design invariants
 
 Inherited from the realsense repo: core and device libraries are CUDA-free.
-CUDA code lives only in `src/cuda/` (`gs_cuda`), which depends on `gs_core`
-only. CMake walks the link graph of every library in `GS_CUDA_FREE_LIBRARIES`
+CUDA code lives only in `src/jetson_imx296/gpu/` (`jetson_imx296_gpu`), which depends on `jetson_imx296_core`
+only. CMake walks the link graph of every library in `JETSON_IMX296_CUDA_FREE_LIBRARIES`
 at configure time, and `tests/check_cuda_free.sh` checks sources and symbols.
-`-DGS_WITH_CUDA=OFF` must build every CUDA-free library and tool.
-Verified 2026-12-21: with `-DGS_WITH_CUDA=OFF` every tool builds with no
+`-DJETSON_IMX296_WITH_CUDA=OFF` must build every CUDA-free library and tool.
+Verified 2026-12-21: with `-DJETSON_IMX296_WITH_CUDA=OFF` every tool builds with no
 warnings, none of them links a CUDA or NVIDIA library (`ldd`), all 9 tests
-pass (`gs_cuda_selftest` is not built), the hardware test included, and
+pass (`gpu_selftest` is not built), the hardware test included, and
 `imx296_stream --cuda` exits with "this build has no CUDA support" (status 2).
 
 ## Device learnings
@@ -357,12 +357,13 @@ CUDA-free invariant, and the checks CI runs. Changes are listed in
 
 ## Provenance
 
-`src/core/*`, `src/cuda/*`, `tools/load_generator.*`, `tools/gs_load.cc`
+`src/jetson_imx296/core/*`, `src/jetson_imx296/gpu/*`, `tools/load_generator.*`, `tools/imx296_load.cc`
 (was `rs_load.cc`), `tests/clock_sync_test.cc`, `tests/allan_test.cc`,
 `tests/cuda_selftest.cc` and `tests/check_cuda_free.sh` are copied from the
 author's realsense repo [R14] at commit `5c032ee` (MIT). The namespace is renamed from
-`realsense` to `gscam` and the `rs_` prefixes to `gs_`. Each file says so in
-its header.
+`realsense` to `jetson_imx296` (`realsense::cuda` to `jetson_imx296::gpu`), the
+include guards and include paths to this repo's, and the `rs_` prefixes to
+the project prefix (`jetson_imx296_`, `imx296_`). Each file says so in its header.
 
 Register values and timing constants come from mainline Linux
 `drivers/media/i2c/imx296.c` [R1] (Laurent Pinchart, GPL-2.0). Vendor documents
@@ -491,7 +492,7 @@ primary source or our own measurement agrees.
 - **[R14]** `realsense`: the author's earlier driver and characterization work
   for Intel RealSense T265/D455 on the same Jetson.
   https://github.com/sbow/realsense
-  Source of the copied `gs_core`/`gs_cuda` code, tools and repo conventions.
+  Source of the copied `jetson_imx296_core`/`jetson_imx296_gpu` code, tools and repo conventions.
 
 ## License
 

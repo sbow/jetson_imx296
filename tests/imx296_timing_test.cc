@@ -3,7 +3,7 @@
 // the code: timing from the mainline imx296.c constants in the header, and
 // gain and black-level compensation from the values measured here
 // (imx296_dark, see docs/learnings.md).
-#include "imx296_timing.h"
+#include "jetson_imx296/imx296_timing.h"
 
 #include <cstdio>
 #include <cstdint>

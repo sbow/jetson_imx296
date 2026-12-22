@@ -1,10 +1,10 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense::cuda -> jetson_imx296::gpu.
 // MIT licence. See README "Provenance".
-#include "cuda/pinned_allocator.h"
+#include "jetson_imx296/gpu/pinned_allocator.h"
 
 #include <cuda_runtime.h>
 
-namespace gscam::cuda {
+namespace jetson_imx296::gpu {
 
 std::unique_ptr<CudaPinnedAllocator> CudaPinnedAllocator::Create(
     int device, std::string* error) {
@@ -85,4 +85,4 @@ std::string CudaPinnedAllocator::last_error() const {
   return last_error_;
 }
 
-}  // namespace gscam::cuda
+}  // namespace jetson_imx296::gpu

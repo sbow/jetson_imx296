@@ -40,5 +40,5 @@ conversion is optional and done by the first consumer:
 - [Learnings: Bring-up on hardware](../learnings.md#bring-up-on-hardware-driver--overlay)
   (pixel layout, stride), [libimx296 on hardware](../learnings.md#libimx296-on-hardware)
   (timings, `-O3`).
-- [`src/imx296/pixel.h`](../../src/imx296/pixel.h),
+- [`src/jetson_imx296/imx296/pixel.h`](../../src/jetson_imx296/imx296/pixel.h),
   [README: Driver API](../../README.md#driver-api).

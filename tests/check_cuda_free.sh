@@ -6,13 +6,13 @@
 #
 # Checks:
 #  1. No CUDA headers, CUDA API calls or .cu files anywhere under src/ except
-#     the directories allowed to use CUDA (src/cuda/).
+#     the directories allowed to use CUDA (src/jetson_imx296/gpu/).
 #  2. No undefined (i.e. required-from-elsewhere) CUDA symbols in the compiled
 #     CUDA-free libraries passed as arguments.
 set -euo pipefail
 
 root="$1"; shift
-allowed_dirs=("src/cuda")   # Directories permitted to use CUDA.
+allowed_dirs=("src/jetson_imx296/gpu")   # Directories permitted to use CUDA.
 fail=0
 
 prune=()
@@ -26,7 +26,7 @@ fi
 src_files=$(find "${root}/src" "${prune[@]}" -type f \
   \( -name '*.h' -o -name '*.cc' -o -name '*.cpp' -o -name '*.c' \) -print)
 if [[ -n "${src_files}" ]]; then
-  hits=$(grep -nE '#[[:space:]]*include[[:space:]]*[<"](cuda|cuda_runtime|cublas|cufft|npp|nvrtc|thrust/|cub/)|\bcuda[A-Z][A-Za-z]*[[:space:]]*\(|__global__|__device__' \
+  hits=$(grep -nE '#[[:space:]]*include[[:space:]]*[<"](jetson_imx296/gpu/|cuda|cuda_runtime|cublas|cufft|npp|nvrtc|thrust/|cub/)|\bcuda[A-Z][A-Za-z]*[[:space:]]*\(|__global__|__device__' \
          ${src_files} || true)
   if [[ -n "${hits}" ]]; then
     echo "FAIL: CUDA usage in CUDA-free sources:"; echo "${hits}"; fail=1

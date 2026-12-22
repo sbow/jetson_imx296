@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
 /// @file load_generator.h
 /// @brief Synthetic host load for latency-under-load measurements.
@@ -12,8 +12,8 @@
 /// nice 0, like ordinary application threads, even if started from a
 /// SCHED_FIFO thread.
 
-#ifndef REALSENSE_TOOLS_LOAD_GENERATOR_H_
-#define REALSENSE_TOOLS_LOAD_GENERATOR_H_
+#ifndef JETSON_IMX296_TOOLS_LOAD_GENERATOR_H_
+#define JETSON_IMX296_TOOLS_LOAD_GENERATOR_H_
 
 #include <atomic>
 #include <cstdint>
@@ -21,7 +21,7 @@
 #include <thread>
 #include <vector>
 
-namespace gscam::tools {
+namespace jetson_imx296::tools {
 
 struct LoadSpec {
   int cpu_threads = 0;
@@ -60,6 +60,6 @@ class LoadGenerator {
   std::vector<std::thread> threads_;
 };
 
-}  // namespace gscam::tools
+}  // namespace jetson_imx296::tools
 
-#endif  // REALSENSE_TOOLS_LOAD_GENERATOR_H_
+#endif  // JETSON_IMX296_TOOLS_LOAD_GENERATOR_H_

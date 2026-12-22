@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-#include "imx296/pixel.h"
+#include "jetson_imx296/imx296/pixel.h"
 
 #include <cstdio>
 #include <vector>
 
-namespace gscam::imx296 {
+namespace jetson_imx296::imx296 {
 namespace {
 
 const uint16_t* Row(const void* base, size_t stride, int y) {
@@ -66,4 +66,4 @@ bool WritePgm(const char* path, const void* data, int width, int height,
   return std::fclose(f) == 0 && ok;
 }
 
-}  // namespace gscam::imx296
+}  // namespace jetson_imx296::imx296

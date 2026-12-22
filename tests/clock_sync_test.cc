@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
 // Unit test for ClockEstimator on synthetic clocks (no hardware needed).
 
@@ -6,12 +6,12 @@
 #include <cstdio>
 #include <random>
 
-#include "core/clock_sync.h"
+#include "jetson_imx296/core/clock_sync.h"
 
-using gscam::ClockEstimator;
-using gscam::ClockFit;
-using gscam::ClockSample;
-using gscam::HostClock;
+using jetson_imx296::ClockEstimator;
+using jetson_imx296::ClockFit;
+using jetson_imx296::ClockSample;
+using jetson_imx296::HostClock;
 
 namespace {
 

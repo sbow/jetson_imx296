@@ -44,5 +44,5 @@ Measured with `imx296_expgain` (written from frame n's callback, 57 fps):
 - [Learnings: Exposure, gain and control timing](../learnings.md#exposure-gain-and-control-timing-imx296_expgain),
   [Review of the R23/R25 findings](../learnings.md#review-of-the-r23r25-findings-on-our-hardware).
 - [`kernel/nv_imx296.c`](../../kernel/nv_imx296.c),
-  [`src/imx296/camera.cc`](../../src/imx296/camera.cc).
+  [`src/jetson_imx296/imx296/camera.cc`](../../src/jetson_imx296/imx296/camera.cc).
 - Diagram: [architecture.md, D5](../architecture.md#d5-control-timing).

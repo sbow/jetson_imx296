@@ -4,6 +4,37 @@ All notable changes. The version matches `kernel/dkms.conf` and the CMake
 project version. Dates are when the change was made; commit hashes are on
 the `bringup-scaffolding` branch.
 
+## Unreleased
+
+### Build
+- Tests, tools and examples build by default only when this repo is the
+  top-level project (`JETSON_IMX296_BUILD_TESTS`, `JETSON_IMX296_BUILD_TOOLS`),
+  so a project using it with `add_subdirectory()` gets only the libraries.
+  Test paths use `PROJECT_SOURCE_DIR`. Fixes #2.
+
+### Breaking: namespace and include paths
+Programs using the library must update their includes and namespace.
+- Namespace `gscam` is now `jetson_imx296`; `gscam::cuda` is now
+  `jetson_imx296::gpu` (`cuda::` is NVIDIA's own namespace).
+- Headers moved to `src/jetson_imx296/{core,imx296,gpu}/` and are included
+  by full path: `#include "imx296/camera.h"` becomes
+  `#include "jetson_imx296/imx296/camera.h"`, and `"imx296_timing.h"`
+  becomes `"jetson_imx296/imx296_timing.h"`. The installed layout under
+  `include/jetson_imx296/` is unchanged except `cuda/` is now `gpu/`.
+- Include guards follow the path (`JETSON_IMX296_CORE_CLOCK_SYNC_H_`)
+  instead of keeping realsense's.
+- The `gs_`/`GS_` prefix is gone from CMake and tool names; everything uses
+  the project prefix:
+  - options `GS_WITH_CUDA`, `GS_BUILD_TESTS`, `GS_BUILD_TOOLS` are now
+    `JETSON_IMX296_WITH_CUDA`, `JETSON_IMX296_BUILD_TESTS`,
+    `JETSON_IMX296_BUILD_TOOLS`;
+  - libraries `gs_core` and `gs_cuda` are now `jetson_imx296_core` and
+    `jetson_imx296_gpu`, exported as `jetson_imx296::core` and
+    `jetson_imx296::gpu` (`imx296` and `jetson_imx296::imx296` are unchanged);
+  - the `gs_load` tool is now `imx296_load`, and the `gs_cuda_selftest`
+    test is now `gpu_selftest`.
+- Fixes #4: one source file can now use this library and the realsense repo.
+
 ## 1.0.0 (2026-12-21): bring-up complete
 
 First complete version: both cameras capture on L4T R39.2.2, installable with

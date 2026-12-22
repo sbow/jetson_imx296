@@ -17,11 +17,11 @@
 #include <thread>
 #include <vector>
 
-#include "imx296/camera.h"
-#include "imx296/pixel.h"
+#include "jetson_imx296/imx296/camera.h"
+#include "jetson_imx296/imx296/pixel.h"
 
-namespace im = gscam::imx296;
-using gscam::HostClock;
+namespace im = jetson_imx296::imx296;
+using jetson_imx296::HostClock;
 
 namespace {
 

@@ -9,9 +9,9 @@
 #include <cstdlib>
 #include <string>
 
-#include "imx296/camera.h"
+#include "jetson_imx296/imx296/camera.h"
 
-namespace im = gscam::imx296;
+namespace im = jetson_imx296::imx296;
 
 int main(int argc, char** argv) {
   int only_port = -1;

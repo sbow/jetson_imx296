@@ -19,7 +19,7 @@
 ///               comparison only.
 ///  --rt PRIO    capture threads SCHED_FIFO PRIO (needs rtprio or root);
 ///               --cpu N pins them to CPU N.
-///  --load SPEC  background load, as gs_load (e.g. "cpu=6,mem=2").
+///  --load SPEC  background load, as imx296_load (e.g. "cpu=6,mem=2").
 ///
 /// "latency" is dequeue time minus the frame timestamp (start of frame,
 /// converted to CLOCK_MONOTONIC), so it includes one readout (~16.1 ms).
@@ -37,17 +37,17 @@
 #include <thread>
 #include <vector>
 
-#include "core/realtime.h"
-#include "imx296/camera.h"
-#include "imx296/pixel.h"
+#include "jetson_imx296/core/realtime.h"
+#include "jetson_imx296/imx296/camera.h"
+#include "jetson_imx296/imx296/pixel.h"
 #include "load_generator.h"
-#ifdef GS_HAVE_CUDA
-#include "cuda/frame_stats.h"
-#include "cuda/pinned_allocator.h"
+#ifdef JETSON_IMX296_HAVE_CUDA
+#include "jetson_imx296/gpu/frame_stats.h"
+#include "jetson_imx296/gpu/pinned_allocator.h"
 #endif
 
-namespace im = gscam::imx296;
-using gscam::HostClock;
+namespace im = jetson_imx296::imx296;
+using jetson_imx296::HostClock;
 
 namespace {
 
@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
   im::Controls controls;
   std::string save_dir, report_path, load_text;
   bool use_cuda = false, use_mmap = false;
-  gscam::ThreadSchedule sched;
+  jetson_imx296::ThreadSchedule sched;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
     auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
@@ -127,18 +127,18 @@ int main(int argc, char** argv) {
   }
 
   std::string err;
-  gscam::tools::LoadSpec load;
-  if (!load_text.empty() && !gscam::tools::LoadSpec::Parse(load_text, &load, &err)) {
+  jetson_imx296::tools::LoadSpec load;
+  if (!load_text.empty() && !jetson_imx296::tools::LoadSpec::Parse(load_text, &load, &err)) {
     std::fprintf(stderr, "error: --load: %s\n", err.c_str());
     return 2;
   }
   if (!save_dir.empty()) std::filesystem::create_directories(save_dir);
 
-  gscam::BufferAllocator* allocator = nullptr;
-#ifdef GS_HAVE_CUDA
-  std::unique_ptr<gscam::cuda::CudaPinnedAllocator> cuda_alloc;
+  jetson_imx296::BufferAllocator* allocator = nullptr;
+#ifdef JETSON_IMX296_HAVE_CUDA
+  std::unique_ptr<jetson_imx296::gpu::CudaPinnedAllocator> cuda_alloc;
   if (use_cuda) {
-    cuda_alloc = gscam::cuda::CudaPinnedAllocator::Create(0, &err);
+    cuda_alloc = jetson_imx296::gpu::CudaPinnedAllocator::Create(0, &err);
     if (!cuda_alloc) {
       std::fprintf(stderr, "error: CUDA setup: %s\n", err.c_str());
       return 1;
@@ -172,7 +172,7 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  gscam::tools::LoadGenerator loadgen;
+  jetson_imx296::tools::LoadGenerator loadgen;
   if (!load.empty()) {
     loadgen.Start(load);
     std::printf("host load: %s\n", load.ToString().c_str());
@@ -190,10 +190,10 @@ int main(int argc, char** argv) {
       std::lock_guard<std::mutex> l(event_mu);
       std::printf("event: %s\n", e.c_str());
     };
-#ifdef GS_HAVE_CUDA
-    std::shared_ptr<gscam::cuda::GpuFrameStats> gpu;
+#ifdef JETSON_IMX296_HAVE_CUDA
+    std::shared_ptr<jetson_imx296::gpu::GpuFrameStats> gpu;
     if (use_cuda) {
-      gpu = gscam::cuda::GpuFrameStats::Create(0, &err);
+      gpu = jetson_imx296::gpu::GpuFrameStats::Create(0, &err);
       if (!gpu) {
         std::fprintf(stderr, "error: %s\n", err.c_str());
         return 1;
@@ -201,14 +201,14 @@ int main(int argc, char** argv) {
     }
 #endif
     cfg.on_frame = [pc, &save_dir
-#ifdef GS_HAVE_CUDA
+#ifdef JETSON_IMX296_HAVE_CUDA
                     , gpu, alloc = cuda_alloc.get()
 #endif
     ](const im::Frame& f) {
       double gms = -1, gmean = 0;
-#ifdef GS_HAVE_CUDA
+#ifdef JETSON_IMX296_HAVE_CUDA
       if (gpu) {
-        gscam::cuda::FrameStats st;
+        jetson_imx296::gpu::FrameStats st;
         float ms = 0;
         std::string e;
         if (gpu->ComputeRaw10(alloc->DevicePointer(f.data), f.width, f.height,

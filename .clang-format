@@ -1,5 +1,5 @@
-# C++ style for new userspace code (src/imx296, tools, tests, examples).
+# C++ style for new userspace code (src/jetson_imx296/imx296, tools, tests, examples).
 # The kernel driver (kernel/) follows the kernel's style instead; see
-# kernel/.clang-format. Copied code (src/core, src/cuda) keeps its style.
+# kernel/.clang-format. Copied code (src/jetson_imx296/core, src/jetson_imx296/gpu) keeps its style.
 BasedOnStyle: Google
 ColumnLimit: 100
