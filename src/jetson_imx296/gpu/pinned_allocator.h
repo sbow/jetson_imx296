@@ -3,7 +3,7 @@
 /// @file pinned_allocator.h
 /// @brief BufferAllocator backed by CUDA mapped pinned host memory.
 ///
-/// Part of the optional gs_cuda module. Depends on gs_core only; device
+/// Part of the optional jetson_imx296_gpu module. Depends on jetson_imx296_core only; device
 /// libraries never include this (see README "Design invariants"). This header
 /// deliberately exposes no CUDA types, so tools can use it without CUDA
 /// headers.

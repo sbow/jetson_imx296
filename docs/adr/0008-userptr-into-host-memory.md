@@ -22,7 +22,7 @@ V4L2 offers three ways for VI to write frames:
 
 `Imx296Camera` uses `V4L2_MEMORY_USERPTR` by default, into memory from a
 pluggable `BufferAllocator` (`StreamConfig::allocator`): cached host memory
-by default, or `jetson_imx296::gpu::CudaPinnedAllocator` from the optional `gs_cuda`
+by default, or `jetson_imx296::gpu::CudaPinnedAllocator` from the optional `jetson_imx296_gpu`
 module, whose `DevicePointer(frame.data)` gives the GPU the same frame with no
 copy. MMAP stays available (`StreamConfig::mmap_buffers`). DMABUF is not
 implemented; for CUDA alone USERPTR into `cudaHostAlloc` memory is simpler.

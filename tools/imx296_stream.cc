@@ -19,7 +19,7 @@
 ///               comparison only.
 ///  --rt PRIO    capture threads SCHED_FIFO PRIO (needs rtprio or root);
 ///               --cpu N pins them to CPU N.
-///  --load SPEC  background load, as gs_load (e.g. "cpu=6,mem=2").
+///  --load SPEC  background load, as imx296_load (e.g. "cpu=6,mem=2").
 ///
 /// "latency" is dequeue time minus the frame timestamp (start of frame,
 /// converted to CLOCK_MONOTONIC), so it includes one readout (~16.1 ms).
@@ -41,7 +41,7 @@
 #include "jetson_imx296/imx296/camera.h"
 #include "jetson_imx296/imx296/pixel.h"
 #include "load_generator.h"
-#ifdef GS_HAVE_CUDA
+#ifdef JETSON_IMX296_HAVE_CUDA
 #include "jetson_imx296/gpu/frame_stats.h"
 #include "jetson_imx296/gpu/pinned_allocator.h"
 #endif
@@ -135,7 +135,7 @@ int main(int argc, char** argv) {
   if (!save_dir.empty()) std::filesystem::create_directories(save_dir);
 
   jetson_imx296::BufferAllocator* allocator = nullptr;
-#ifdef GS_HAVE_CUDA
+#ifdef JETSON_IMX296_HAVE_CUDA
   std::unique_ptr<jetson_imx296::gpu::CudaPinnedAllocator> cuda_alloc;
   if (use_cuda) {
     cuda_alloc = jetson_imx296::gpu::CudaPinnedAllocator::Create(0, &err);
@@ -190,7 +190,7 @@ int main(int argc, char** argv) {
       std::lock_guard<std::mutex> l(event_mu);
       std::printf("event: %s\n", e.c_str());
     };
-#ifdef GS_HAVE_CUDA
+#ifdef JETSON_IMX296_HAVE_CUDA
     std::shared_ptr<jetson_imx296::gpu::GpuFrameStats> gpu;
     if (use_cuda) {
       gpu = jetson_imx296::gpu::GpuFrameStats::Create(0, &err);
@@ -201,12 +201,12 @@ int main(int argc, char** argv) {
     }
 #endif
     cfg.on_frame = [pc, &save_dir
-#ifdef GS_HAVE_CUDA
+#ifdef JETSON_IMX296_HAVE_CUDA
                     , gpu, alloc = cuda_alloc.get()
 #endif
     ](const im::Frame& f) {
       double gms = -1, gmean = 0;
-#ifdef GS_HAVE_CUDA
+#ifdef JETSON_IMX296_HAVE_CUDA
       if (gpu) {
         jetson_imx296::gpu::FrameStats st;
         float ms = 0;

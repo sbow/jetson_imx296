@@ -17,10 +17,11 @@ rationale.
 ## Decision
 
 Copy the files at realsense commit `5c032ee`, without a submodule:
-`src/jetson_imx296/core/*`, `src/jetson_imx296/gpu/*`, `tools/load_generator.*`, `tools/gs_load.cc` (was
+`src/jetson_imx296/core/*`, `src/jetson_imx296/gpu/*`, `tools/load_generator.*`, `tools/imx296_load.cc` (was
 `rs_load.cc`), `tests/clock_sync_test.cc`, `tests/allan_test.cc`,
 `tests/cuda_selftest.cc` and `tests/check_cuda_free.sh`. Rename the namespace
-`realsense` to `jetson_imx296` and the `rs_` prefixes to `gs_`. Each copied file says
+`realsense` to `jetson_imx296` and the `rs_` prefixes to
+`jetson_imx296_` (targets, CMake options) or `imx296_` (tools). Each copied file says
 in its header where it came from, at which commit, and that it is MIT; the
 README's Provenance section lists them.
 

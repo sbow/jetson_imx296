@@ -1,10 +1,10 @@
 // Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
-/// @file gs_load.cc
+/// @file imx296_load.cc
 /// @brief Standalone host load, for running beside any measurement tool
 /// (load from another process, as on a robot running several programs).
 ///
-/// Usage: build/gs_load LOAD [--seconds N]
+/// Usage: build/imx296_load LOAD [--seconds N]
 ///   LOAD: cpu=N, mem=N, comma separated; N may be "all" (see
 ///         tools/load_generator.h). Runs until Ctrl-C or --seconds.
 

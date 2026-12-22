@@ -4,7 +4,7 @@
 /// @file frame_stats.h
 /// @brief Minimal GPU consumer for 8-bit images: sum, min and max computed by
 /// a CUDA kernel reading the frame in place. Used to verify the zero-GPU-copy
-/// path and to time it. Part of the optional gs_cuda module; no CUDA types in
+/// path and to time it. Part of the optional jetson_imx296_gpu module; no CUDA types in
 /// this header.
 
 #ifndef JETSON_IMX296_GPU_FRAME_STATS_H_

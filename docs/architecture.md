@@ -78,7 +78,7 @@ flowchart TB
     DRV["nv_imx296.ko: this repo, GPL-2.0"]
     LIB["libimx296: Imx296Camera, USERPTR buffers, raw frames"]
     CPU["CPU consumer: word, or UnpackRaw10 and ToGray8"]
-    GPU["gs_cuda: CudaPinnedAllocator, shift in the first kernel"]
+    GPU["jetson_imx296_gpu: CudaPinnedAllocator, shift in the first kernel"]
     SENSOR == "CSI-2 RAW10 plus 2 embedded lines" ==> NVCSI
     NVCSI ==> VI
     VI ==> NODE

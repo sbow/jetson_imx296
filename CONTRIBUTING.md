@@ -34,7 +34,7 @@ Use the bug-report issue template. It asks for the L4T release
 - **Measurements go in the model.** Results go in
   `data/imx296/imx296_model.toml`, each tagged verified, observed, upstream
   or open, with the tool's report in `data/imx296/reports/`.
-- **CUDA-free libraries stay CUDA-free.** `gs_core` and `libimx296` must
+- **CUDA-free libraries stay CUDA-free.** `jetson_imx296_core` and `libimx296` must
   build and run without CUDA; CMake and `ctest` enforce it. CUDA code lives
   only in `src/jetson_imx296/gpu/`.
 - **C++ names follow the Google style guide.** Everything is in namespace

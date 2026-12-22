@@ -12,8 +12,8 @@ support in a separate optional module.
 
 ## Decision
 
-- CUDA code lives only in `src/jetson_imx296/gpu/` (`gs_cuda`), which depends on
-  `gs_core` only. Nothing in `GS_CUDA_FREE_LIBRARIES` (`gs_core`, `imx296`)
+- CUDA code lives only in `src/jetson_imx296/gpu/` (`jetson_imx296_gpu`), which depends on
+  `jetson_imx296_core` only. Nothing in `JETSON_IMX296_CUDA_FREE_LIBRARIES` (`jetson_imx296_core`, `imx296`)
   may depend on it.
 - At configure time, CMake walks the link graph of every library in that list
   and fails on anything matching `cuda|cudart|nvrtc|cublas|npp` or any `.cu`
@@ -21,8 +21,8 @@ support in a separate optional module.
 - At test time, `tests/check_cuda_free.sh` (`invariant_cuda_free_libraries`)
   checks the sources under `src/` outside `src/jetson_imx296/gpu/` for CUDA headers and
   calls, and the compiled libraries for undefined CUDA symbols.
-- `-DGS_WITH_CUDA=OFF` must build every CUDA-free library and tool. GPU
-  access goes through the `BufferAllocator` interface in `gs_core`
+- `-DJETSON_IMX296_WITH_CUDA=OFF` must build every CUDA-free library and tool. GPU
+  access goes through the `BufferAllocator` interface in `jetson_imx296_core`
   ([0008](0008-userptr-into-host-memory.md)).
 
 ## Consequences
@@ -30,14 +30,14 @@ support in a separate optional module.
 - `libimx296` can be used on a machine without CUDA, and a CUDA dependency
   cannot creep in unnoticed.
 - Tools that use CUDA (`imx296_stream --cuda`) need a compile-time switch
-  (`GS_HAVE_CUDA`) and a no-CUDA fallback.
-- New libraries must be added to `GS_CUDA_FREE_LIBRARIES` by hand to be
+  (`JETSON_IMX296_HAVE_CUDA`) and a no-CUDA fallback.
+- New libraries must be added to `JETSON_IMX296_CUDA_FREE_LIBRARIES` by hand to be
   covered.
 
 ## Evidence
 
 - Commit `8a62e0f` (scaffolding with the invariant checks).
-- Verified 2026-12-21 (README): with `-DGS_WITH_CUDA=OFF` every tool builds
+- Verified 2026-12-21 (README): with `-DJETSON_IMX296_WITH_CUDA=OFF` every tool builds
   with no warnings, none links a CUDA or NVIDIA library (`ldd`), all 9 tests
   pass, and `imx296_stream --cuda` exits with status 2.
 - [README: Design invariants](../../README.md#design-invariants).

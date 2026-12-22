@@ -1,6 +1,6 @@
 // Copied from the realsense repo (commit 5c032ee), namespace realsense::cuda -> jetson_imx296::gpu.
 // MIT licence. See README "Provenance".
-// Self-test for gs_cuda without camera hardware: allocates buffers the way
+// Self-test for jetson_imx296_gpu without camera hardware: allocates buffers the way
 // rs_t265 does (pixel data 212 bytes into a pinned allocation, so 256-byte
 // aligned), fills synthetic 848x800 Y8 frames, and checks that the GPU kernel
 // reading the mapped memory in place matches the CPU result. Also exercises
