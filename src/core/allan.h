@@ -25,8 +25,8 @@
 ///
 /// Device-agnostic and CUDA-free (see README "Design invariants").
 
-#ifndef REALSENSE_CORE_ALLAN_H_
-#define REALSENSE_CORE_ALLAN_H_
+#ifndef GSCAM_CORE_ALLAN_H_
+#define GSCAM_CORE_ALLAN_H_
 
 #include <cstddef>
 #include <vector>
@@ -70,4 +70,4 @@ NoiseTerms FitNoiseTerms(const std::vector<AllanPoint>& curve);
 
 }  // namespace gscam
 
-#endif  // REALSENSE_CORE_ALLAN_H_
+#endif  // GSCAM_CORE_ALLAN_H_

@@ -7,8 +7,8 @@
 /// path and to time it. Part of the optional gs_cuda module; no CUDA types in
 /// this header.
 
-#ifndef REALSENSE_CUDA_FRAME_STATS_H_
-#define REALSENSE_CUDA_FRAME_STATS_H_
+#ifndef GSCAM_CUDA_FRAME_STATS_H_
+#define GSCAM_CUDA_FRAME_STATS_H_
 
 #include <cstdint>
 #include <memory>
@@ -62,4 +62,4 @@ class GpuFrameStats {
 
 }  // namespace gscam::cuda
 
-#endif  // REALSENSE_CUDA_FRAME_STATS_H_
+#endif  // GSCAM_CUDA_FRAME_STATS_H_

@@ -8,8 +8,8 @@
 /// a separate, optional CUDA module) pinned/mapped memory the GPU can read
 /// without another copy. Core code never depends on CUDA.
 
-#ifndef REALSENSE_CORE_BUFFER_ALLOCATOR_H_
-#define REALSENSE_CORE_BUFFER_ALLOCATOR_H_
+#ifndef GSCAM_CORE_BUFFER_ALLOCATOR_H_
+#define GSCAM_CORE_BUFFER_ALLOCATOR_H_
 
 #include <cstddef>
 
@@ -40,4 +40,4 @@ BufferAllocator& DefaultAllocator();
 
 }  // namespace gscam
 
-#endif  // REALSENSE_CORE_BUFFER_ALLOCATOR_H_
+#endif  // GSCAM_CORE_BUFFER_ALLOCATOR_H_

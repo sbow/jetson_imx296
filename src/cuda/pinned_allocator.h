@@ -16,8 +16,8 @@
 ///  - Discrete GPU: kernels read the buffer in place over PCIe via
 ///    DevicePointer(), or the caller copies it to device memory.
 
-#ifndef REALSENSE_CUDA_PINNED_ALLOCATOR_H_
-#define REALSENSE_CUDA_PINNED_ALLOCATOR_H_
+#ifndef GSCAM_CUDA_PINNED_ALLOCATOR_H_
+#define GSCAM_CUDA_PINNED_ALLOCATOR_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -26,7 +26,7 @@
 #include <mutex>
 #include <string>
 
-#include "core/buffer_allocator.h"
+#include "../core/buffer_allocator.h"
 
 namespace gscam::cuda {
 
@@ -70,4 +70,4 @@ class CudaPinnedAllocator final : public BufferAllocator {
 
 }  // namespace gscam::cuda
 
-#endif  // REALSENSE_CUDA_PINNED_ALLOCATOR_H_
+#endif  // GSCAM_CUDA_PINNED_ALLOCATOR_H_

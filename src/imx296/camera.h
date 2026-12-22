@@ -41,10 +41,12 @@
 #include <thread>
 #include <vector>
 
-#include "core/buffer_allocator.h"
-#include "core/clock_sync.h"
-#include "core/realtime.h"
-#include "imx296/discovery.h"
+// Relative, so that a project also using realsense (which has its own core/)
+// finds the right headers.
+#include "../core/buffer_allocator.h"
+#include "../core/clock_sync.h"
+#include "../core/realtime.h"
+#include "discovery.h"
 
 namespace gscam::imx296 {
 

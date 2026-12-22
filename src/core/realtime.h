@@ -11,8 +11,8 @@
 ///
 /// Device-agnostic and CUDA-free (see README "Design invariants").
 
-#ifndef REALSENSE_CORE_REALTIME_H_
-#define REALSENSE_CORE_REALTIME_H_
+#ifndef GSCAM_CORE_REALTIME_H_
+#define GSCAM_CORE_REALTIME_H_
 
 #include <string>
 
@@ -45,4 +45,4 @@ std::string DescribeCurrentThread();
 
 }  // namespace gscam
 
-#endif  // REALSENSE_CORE_REALTIME_H_
+#endif  // GSCAM_CORE_REALTIME_H_
