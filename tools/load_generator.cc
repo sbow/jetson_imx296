@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
 #include "load_generator.h"
 
@@ -8,16 +8,16 @@
 #include <memory>
 #include <sstream>
 
-#include "core/realtime.h"
+#include "jetson_imx296/core/realtime.h"
 
-namespace gscam::tools {
+namespace jetson_imx296::tools {
 namespace {
 
 constexpr size_t kCopyBytes = 64u << 20;
 
 void BecomeOrdinary() {
   // Threads inherit SCHED_FIFO from their creator; a load thread must not.
-  gscam::ApplyToCurrentThread({.fifo_priority = -1}, nullptr);
+  jetson_imx296::ApplyToCurrentThread({.fifo_priority = -1}, nullptr);
 }
 
 }  // namespace
@@ -117,4 +117,4 @@ void LoadGenerator::Stop() {
   threads_.clear();
 }
 
-}  // namespace gscam::tools
+}  // namespace jetson_imx296::tools

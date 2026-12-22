@@ -15,10 +15,10 @@
 #include <thread>
 #include <vector>
 
-#include "imx296/camera.h"
-#include "imx296/pixel.h"
+#include "jetson_imx296/imx296/camera.h"
+#include "jetson_imx296/imx296/pixel.h"
 
-namespace im = gscam::imx296;
+namespace im = jetson_imx296::imx296;
 
 int main(int argc, char** argv) {
   const int port = argc > 1 ? std::atoi(argv[1]) : 0;

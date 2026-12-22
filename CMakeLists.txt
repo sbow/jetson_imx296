@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 project(jetson_imx296 VERSION 1.0.0 LANGUAGES C CXX)
 include(GNUInstallDirs)
+# Every header is included with its project prefix, e.g.
+# "jetson_imx296/core/clock_sync.h" (Google C++ style: no relative paths), so a
+# project that also uses another library with a core/ directory gets the right one.
 set(GS_INCLUDE_INSTALL_DIR ${CMAKE_INSTALL_INCLUDEDIR}/jetson_imx296)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -27,24 +30,34 @@ endif()
 # everything listed in GS_CUDA_FREE_LIBRARIES must build, link and run with no
 # CUDA toolkit or NVIDIA driver present. Add every new library to the list.
 # ---------------------------------------------------------------------------
-add_library(gs_core STATIC src/core/buffer_allocator.cc src/core/clock_sync.cc
-                           src/core/realtime.cc src/core/allan.cc)
+add_library(gs_core STATIC src/jetson_imx296/core/buffer_allocator.cc
+                           src/jetson_imx296/core/clock_sync.cc
+                           src/jetson_imx296/core/realtime.cc
+                           src/jetson_imx296/core/allan.cc)
 target_link_libraries(gs_core PUBLIC Threads::Threads)
 target_include_directories(gs_core PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
-                                          $<INSTALL_INTERFACE:${GS_INCLUDE_INSTALL_DIR}>)
+                                          $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
 # Sensor timing math shared by the kernel driver and userspace (header-only C).
+# It lives in kernel/ for the module build; userspace includes it as
+# "jetson_imx296/imx296_timing.h", from a copy in the build tree. CMake
+# re-copies it whenever kernel/imx296_timing.h changes.
+set(GS_GENERATED_INCLUDE_DIR ${CMAKE_CURRENT_BINARY_DIR}/include)
+configure_file(kernel/imx296_timing.h
+               ${GS_GENERATED_INCLUDE_DIR}/jetson_imx296/imx296_timing.h COPYONLY)
 add_library(imx296_math INTERFACE)
-target_include_directories(imx296_math INTERFACE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/kernel>
-                                              $<INSTALL_INTERFACE:${GS_INCLUDE_INSTALL_DIR}>)
+target_include_directories(imx296_math INTERFACE $<BUILD_INTERFACE:${GS_GENERATED_INCLUDE_DIR}>
+                                              $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
 # libimx296: discovery, V4L2 capture and controls, pixel layout helpers.
-add_library(imx296 STATIC src/imx296/discovery.cc src/imx296/camera.cc
-                          src/imx296/pixel.cc src/imx296/pair.cc)
+add_library(imx296 STATIC src/jetson_imx296/imx296/discovery.cc
+                          src/jetson_imx296/imx296/camera.cc
+                          src/jetson_imx296/imx296/pixel.cc
+                          src/jetson_imx296/imx296/pair.cc)
 target_link_libraries(imx296 PUBLIC gs_core PRIVATE imx296_math)
 # Pixel loops: at the default -O2 they are not vectorised and a pass over a
 # frame takes ~3 ms instead of ~0.4 ms (measured on the Orin Nano).
-set_source_files_properties(src/imx296/pixel.cc PROPERTIES COMPILE_OPTIONS -O3)
+set_source_files_properties(src/jetson_imx296/imx296/pixel.cc PROPERTIES COMPILE_OPTIONS -O3)
 
 set(GS_CUDA_FREE_LIBRARIES gs_core imx296)
 # The names other projects use, in-tree (add_subdirectory) and installed.
@@ -108,8 +121,8 @@ if(GS_WITH_CUDA)
     endif()
     enable_language(CUDA)
     find_package(CUDAToolkit REQUIRED)
-    add_library(gs_cuda STATIC src/cuda/pinned_allocator.cc
-                               src/cuda/frame_stats.cu)
+    add_library(gs_cuda STATIC src/jetson_imx296/gpu/pinned_allocator.cc
+                               src/jetson_imx296/gpu/frame_stats.cu)
     target_link_libraries(gs_cuda PUBLIC gs_core CUDA::cudart)
     add_library(jetson_imx296::gs_cuda ALIAS gs_cuda)
     set(GS_HAVE_CUDA ON)
@@ -219,14 +232,14 @@ endif()
 set(gs_install_targets gs_core imx296_math imx296)
 if(GS_HAVE_CUDA)
   list(APPEND gs_install_targets gs_cuda)
-  install(FILES src/cuda/pinned_allocator.h src/cuda/frame_stats.h
-          DESTINATION ${GS_INCLUDE_INSTALL_DIR}/cuda)
+  install(FILES src/jetson_imx296/gpu/pinned_allocator.h src/jetson_imx296/gpu/frame_stats.h
+          DESTINATION ${GS_INCLUDE_INSTALL_DIR}/gpu)
 endif()
 install(TARGETS ${gs_install_targets} EXPORT jetson_imx296Targets
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(DIRECTORY src/core/ DESTINATION ${GS_INCLUDE_INSTALL_DIR}/core
+install(DIRECTORY src/jetson_imx296/core/ DESTINATION ${GS_INCLUDE_INSTALL_DIR}/core
         FILES_MATCHING PATTERN "*.h")
-install(DIRECTORY src/imx296/ DESTINATION ${GS_INCLUDE_INSTALL_DIR}/imx296
+install(DIRECTORY src/jetson_imx296/imx296/ DESTINATION ${GS_INCLUDE_INSTALL_DIR}/imx296
         FILES_MATCHING PATTERN "*.h")
 install(FILES kernel/imx296_timing.h DESTINATION ${GS_INCLUDE_INSTALL_DIR})
 if(GS_BUILD_TOOLS)

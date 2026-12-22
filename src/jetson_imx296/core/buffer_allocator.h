@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
 /// @file buffer_allocator.h
 /// @brief Pluggable allocator for USB transfer / frame buffers.
@@ -8,12 +8,12 @@
 /// a separate, optional CUDA module) pinned/mapped memory the GPU can read
 /// without another copy. Core code never depends on CUDA.
 
-#ifndef REALSENSE_CORE_BUFFER_ALLOCATOR_H_
-#define REALSENSE_CORE_BUFFER_ALLOCATOR_H_
+#ifndef JETSON_IMX296_CORE_BUFFER_ALLOCATOR_H_
+#define JETSON_IMX296_CORE_BUFFER_ALLOCATOR_H_
 
 #include <cstddef>
 
-namespace gscam {
+namespace jetson_imx296 {
 
 /// Allocates and frees large, long-lived I/O buffers.
 class BufferAllocator {
@@ -38,6 +38,6 @@ class HostAllocator final : public BufferAllocator {
 /// Process-wide default HostAllocator instance.
 BufferAllocator& DefaultAllocator();
 
-}  // namespace gscam
+}  // namespace jetson_imx296
 
-#endif  // REALSENSE_CORE_BUFFER_ALLOCATOR_H_
+#endif  // JETSON_IMX296_CORE_BUFFER_ALLOCATOR_H_

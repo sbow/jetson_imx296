@@ -16,15 +16,15 @@
 ///
 /// CUDA-free (see README "Design invariants").
 
-#ifndef GSCAM_IMX296_PAIR_H_
-#define GSCAM_IMX296_PAIR_H_
+#ifndef JETSON_IMX296_IMX296_PAIR_H_
+#define JETSON_IMX296_IMX296_PAIR_H_
 
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <vector>
 
-namespace gscam::imx296 {
+namespace jetson_imx296::imx296 {
 
 /// One frame's identity for pairing.
 struct Stamp {
@@ -151,6 +151,6 @@ class PhaseLockController {
 /// driver rounds to whole lines (VMAX), so it can differ from 1e9 / fps.
 double NominalFramePeriodNs(double fps);
 
-}  // namespace gscam::imx296
+}  // namespace jetson_imx296::imx296
 
-#endif  // GSCAM_IMX296_PAIR_H_
+#endif  // JETSON_IMX296_IMX296_PAIR_H_

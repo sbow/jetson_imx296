@@ -1,12 +1,12 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
-#include "core/clock_sync.h"
+#include "jetson_imx296/core/clock_sync.h"
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-namespace gscam {
+namespace jetson_imx296 {
 
 ClockEstimator::ClockEstimator(size_t window, double keep_fraction,
                                double min_rate_span_s)
@@ -162,4 +162,4 @@ ClockFit ClockEstimator::Fit() const {
   return fit;
 }
 
-}  // namespace gscam
+}  // namespace jetson_imx296

@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense::cuda -> jetson_imx296::gpu.
 // MIT licence. See README "Provenance".
 /// @file pinned_allocator.h
 /// @brief BufferAllocator backed by CUDA mapped pinned host memory.
@@ -16,8 +16,8 @@
 ///  - Discrete GPU: kernels read the buffer in place over PCIe via
 ///    DevicePointer(), or the caller copies it to device memory.
 
-#ifndef REALSENSE_CUDA_PINNED_ALLOCATOR_H_
-#define REALSENSE_CUDA_PINNED_ALLOCATOR_H_
+#ifndef JETSON_IMX296_GPU_PINNED_ALLOCATOR_H_
+#define JETSON_IMX296_GPU_PINNED_ALLOCATOR_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -26,9 +26,9 @@
 #include <mutex>
 #include <string>
 
-#include "core/buffer_allocator.h"
+#include "jetson_imx296/core/buffer_allocator.h"
 
-namespace gscam::cuda {
+namespace jetson_imx296::gpu {
 
 /// Allocates page-locked, GPU-mapped, portable host memory (cudaHostAlloc with
 /// cudaHostAllocMapped | cudaHostAllocPortable). Thread-safe.
@@ -68,6 +68,6 @@ class CudaPinnedAllocator final : public BufferAllocator {
   std::string last_error_;
 };
 
-}  // namespace gscam::cuda
+}  // namespace jetson_imx296::gpu
 
-#endif  // REALSENSE_CUDA_PINNED_ALLOCATOR_H_
+#endif  // JETSON_IMX296_GPU_PINNED_ALLOCATOR_H_

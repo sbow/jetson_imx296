@@ -16,14 +16,14 @@
 ///
 /// CUDA-free (see README "Design invariants").
 
-#ifndef GSCAM_IMX296_DISCOVERY_H_
-#define GSCAM_IMX296_DISCOVERY_H_
+#ifndef JETSON_IMX296_IMX296_DISCOVERY_H_
+#define JETSON_IMX296_IMX296_DISCOVERY_H_
 
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace gscam::imx296 {
+namespace jetson_imx296::imx296 {
 
 /// One camera's nodes.
 struct CameraNodes {
@@ -56,6 +56,6 @@ std::optional<CameraNodes> FindCamera(int port,
 /// "CAM0", "CAM1" or "CAM?".
 const char* PortName(int port);
 
-}  // namespace gscam::imx296
+}  // namespace jetson_imx296::imx296
 
-#endif  // GSCAM_IMX296_DISCOVERY_H_
+#endif  // JETSON_IMX296_IMX296_DISCOVERY_H_

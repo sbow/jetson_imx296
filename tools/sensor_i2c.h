@@ -5,8 +5,8 @@
 /// BLKLEVEL, ...) while streaming. I2C_SLAVE_FORCE because the driver owns
 /// the address. The driver rewrites its registers at every stream start.
 
-#ifndef GSCAM_TOOLS_SENSOR_I2C_H_
-#define GSCAM_TOOLS_SENSOR_I2C_H_
+#ifndef JETSON_IMX296_TOOLS_SENSOR_I2C_H_
+#define JETSON_IMX296_TOOLS_SENSOR_I2C_H_
 
 #include <fcntl.h>
 #include <linux/i2c-dev.h>
@@ -16,7 +16,7 @@
 #include <cstdint>
 #include <string>
 
-namespace gscam::tools {
+namespace jetson_imx296::tools {
 
 /// 7-bit I2C address of the IMX296 on both CSI ports.
 inline constexpr int kSensorAddr = 0x1a;
@@ -62,6 +62,6 @@ inline bool I2cWrite16(int bus, uint16_t reg, uint16_t val) {
   return I2cWrite(bus, reg, uint8_t(val & 0xff)) && I2cWrite(bus, uint16_t(reg + 1), uint8_t(val >> 8));
 }
 
-}  // namespace gscam::tools
+}  // namespace jetson_imx296::tools
 
-#endif  // GSCAM_TOOLS_SENSOR_I2C_H_
+#endif  // JETSON_IMX296_TOOLS_SENSOR_I2C_H_

@@ -44,5 +44,5 @@ demosaicing is done anywhere.
   [Bring-up on hardware](../learnings.md#bring-up-on-hardware-driver--overlay)
   (pixel layout).
 - [`dt/tegra234-p3767-camera-p3768-imx296-dual.dts`](../../dt/tegra234-p3767-camera-p3768-imx296-dual.dts),
-  [`src/imx296/pixel.h`](../../src/imx296/pixel.h).
+  [`src/jetson_imx296/imx296/pixel.h`](../../src/jetson_imx296/imx296/pixel.h).
 - [R19]-[R23]: [Resources](../../README.md#resources).

@@ -1,13 +1,13 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense::cuda -> jetson_imx296::gpu.
 // MIT licence. See README "Provenance". Extended here with the IMX296 RAW10
 // variant (Raw10StatsKernel, ComputeRaw10*).
-#include "cuda/frame_stats.h"
+#include "jetson_imx296/gpu/frame_stats.h"
 
 #include <cuda_runtime.h>
 
 #include <algorithm>
 
-namespace gscam::cuda {
+namespace jetson_imx296::gpu {
 namespace {
 
 struct DeviceResult {
@@ -255,4 +255,4 @@ bool GpuFrameStats::ComputeRaw10(const void* device_image, int width,
   return true;
 }
 
-}  // namespace gscam::cuda
+}  // namespace jetson_imx296::gpu

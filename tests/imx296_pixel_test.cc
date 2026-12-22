@@ -9,9 +9,9 @@
 #include <string>
 #include <vector>
 
-#include "imx296/pixel.h"
+#include "jetson_imx296/imx296/pixel.h"
 
-namespace px = gscam::imx296;
+namespace px = jetson_imx296::imx296;
 
 namespace {
 

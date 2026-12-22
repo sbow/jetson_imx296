@@ -36,7 +36,13 @@ Use the bug-report issue template. It asks for the L4T release
   or open, with the tool's report in `data/imx296/reports/`.
 - **CUDA-free libraries stay CUDA-free.** `gs_core` and `libimx296` must
   build and run without CUDA; CMake and `ctest` enforce it. CUDA code lives
-  only in `src/cuda/`.
+  only in `src/jetson_imx296/gpu/`.
+- **C++ names follow the Google style guide.** Everything is in namespace
+  `jetson_imx296` (`jetson_imx296::imx296`, `jetson_imx296::gpu`, ...).
+  Headers are included by their full path under `src/`, e.g.
+  `#include "jetson_imx296/core/clock_sync.h"`, never with `..`, and their
+  guards follow that path: `JETSON_IMX296_CORE_CLOCK_SYNC_H_`. This keeps
+  the library usable next to others with their own `core/` directory.
 - **Vendor documents are linked, not committed** (copyright).
 - **Licences:** kernel code and the overlay are GPL-2.0-only, the rest MIT;
   every file has an SPDX line.

@@ -34,10 +34,10 @@
 #include <thread>
 #include <vector>
 
-#include "imx296/camera.h"
-#include "imx296/pair.h"
+#include "jetson_imx296/imx296/camera.h"
+#include "jetson_imx296/imx296/pair.h"
 
-namespace im = gscam::imx296;
+namespace im = jetson_imx296::imx296;
 
 namespace {
 

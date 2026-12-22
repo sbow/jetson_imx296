@@ -1,11 +1,11 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
-#include "core/allan.h"
+#include "jetson_imx296/core/allan.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace gscam {
+namespace jetson_imx296 {
 
 std::vector<AllanPoint> AllanDeviation(const std::vector<double>& rate,
                                        double tau0_s, int points_per_decade,
@@ -91,4 +91,4 @@ NoiseTerms FitNoiseTerms(const std::vector<AllanPoint>& curve) {
   return t;
 }
 
-}  // namespace gscam
+}  // namespace jetson_imx296

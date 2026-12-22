@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense::cuda -> jetson_imx296::gpu.
 // MIT licence. See README "Provenance".
 // Self-test for gs_cuda without camera hardware: allocates buffers the way
 // rs_t265 does (pixel data 212 bytes into a pinned allocation, so 256-byte
@@ -12,10 +12,10 @@
 #include <random>
 #include <string>
 
-#include "cuda/frame_stats.h"
-#include "cuda/pinned_allocator.h"
+#include "jetson_imx296/gpu/frame_stats.h"
+#include "jetson_imx296/gpu/pinned_allocator.h"
 
-namespace rc = gscam::cuda;
+namespace gpu = jetson_imx296::gpu;
 
 namespace {
 
@@ -26,7 +26,7 @@ void Check(bool ok, const std::string& what) {
   if (!ok) ++failures;
 }
 
-bool RunCase(rc::CudaPinnedAllocator& alloc, rc::GpuFrameStats& gpu,
+bool RunCase(gpu::CudaPinnedAllocator& alloc, gpu::GpuFrameStats& stats,
              int width, int height, int stride, size_t pad, uint32_t seed,
              float* kernel_ms) {
   const size_t bytes = pad + size_t(stride) * height;
@@ -39,10 +39,10 @@ bool RunCase(rc::CudaPinnedAllocator& alloc, rc::GpuFrameStats& gpu,
   image[size_t(stride) * (height / 2) + width / 3] = 0;
   image[size_t(stride) * (height / 3) + width / 2] = 255;
   const void* dptr = alloc.DevicePointer(image);
-  rc::FrameStats g{}, c = rc::ComputeFrameStatsCpu(image, width, height, stride);
+  gpu::FrameStats g{}, c = gpu::ComputeFrameStatsCpu(image, width, height, stride);
   std::string err;
   const bool ok = dptr != nullptr &&
-                  gpu.Compute(dptr, width, height, stride, &g, kernel_ms, &err);
+                  stats.Compute(dptr, width, height, stride, &g, kernel_ms, &err);
   if (!ok) std::printf("    error: %s\n", err.c_str());
   alloc.Deallocate(base, bytes);
   return ok && g.sum == c.sum && g.min == c.min && g.max == c.max;
@@ -52,15 +52,15 @@ bool RunCase(rc::CudaPinnedAllocator& alloc, rc::GpuFrameStats& gpu,
 
 int main() {
   std::string err;
-  auto alloc = rc::CudaPinnedAllocator::Create(0, &err);
+  auto alloc = gpu::CudaPinnedAllocator::Create(0, &err);
   if (!alloc) {
     // No GPU/driver: not a failure of the code under test. ctest treats
     // exit code 77 as "skipped" (see SKIP_RETURN_CODE in CMakeLists.txt).
     std::printf("SKIP: %s\n", err.c_str());
     return 77;
   }
-  auto gpu = rc::GpuFrameStats::Create(0, &err);
-  if (!gpu) {
+  auto stats = gpu::GpuFrameStats::Create(0, &err);
+  if (!stats) {
     std::printf("FAIL: %s\n", err.c_str());
     return 1;
   }
@@ -72,7 +72,7 @@ int main() {
   const int kFrames = 100;
   bool all = true;
   for (int i = 0; i < kFrames; ++i) {
-    all &= RunCase(*alloc, *gpu, 848, 800, 848, 212, i, &ms);
+    all &= RunCase(*alloc, *stats, 848, 800, 848, 212, i, &ms);
     if (i == 0) {
       first = ms;
       continue;
@@ -85,7 +85,7 @@ int main() {
   std::printf("    kernel %.3f ms mean, %.3f ms max over frames 2-%d; first "
               "(warm-up) %.3f ms (reading mapped host memory)\n",
               total / (kFrames - 1), worst, kFrames, first);
-  Check(RunCase(*alloc, *gpu, 101, 37, 103, 3, 7, &ms),
+  Check(RunCase(*alloc, *stats, 101, 37, 103, 3, 7, &ms),
         "odd geometry (byte-load path, unaligned start)");
 
   {
@@ -102,9 +102,9 @@ int main() {
       }
     img[size_t(h / 2) * (stride / 2) + 7] = 0;                       // v = 0
     img[size_t(h / 3) * (stride / 2) + 9] = (1023 << 6) | (1023 >> 4);  // 1023
-    rc::FrameStats g{}, c = rc::ComputeRaw10StatsCpu(img, w, h, stride);
+    gpu::FrameStats g{}, c = gpu::ComputeRaw10StatsCpu(img, w, h, stride);
     std::string e;
-    const bool ok = gpu->ComputeRaw10(alloc->DevicePointer(img), w, h, stride,
+    const bool ok = stats->ComputeRaw10(alloc->DevicePointer(img), w, h, stride,
                                       &g, &ms, &e);
     if (!ok) std::printf("    error: %s\n", e.c_str());
     Check(ok && g.sum == c.sum && g.min == 0 && g.max == 1023 && c.min == 0 &&

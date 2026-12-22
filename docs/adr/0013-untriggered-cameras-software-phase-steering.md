@@ -47,6 +47,6 @@ restores 1125 in the callback after.
 - [Learnings: Two cameras](../learnings.md#two-cameras-imx296_pair),
   [Vendor hardware](../learnings.md#vendor-hardware-from-the-inno-maker-manual-r5-see-the-review),
   [I2C, from userspace](../learnings.md#i2c-from-userspace-without-a-driver) ([R18]).
-- [`src/imx296/pair.h`](../../src/imx296/pair.h),
+- [`src/jetson_imx296/imx296/pair.h`](../../src/jetson_imx296/imx296/pair.h),
   [`tools/imx296_steer.cc`](../../tools/imx296_steer.cc).
 - Diagram: [architecture.md, D6](../architecture.md#d6-phase-lock-loop).

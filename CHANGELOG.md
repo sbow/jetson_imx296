@@ -4,6 +4,21 @@ All notable changes. The version matches `kernel/dkms.conf` and the CMake
 project version. Dates are when the change was made; commit hashes are on
 the `bringup-scaffolding` branch.
 
+## Unreleased
+
+### Breaking: namespace and include paths
+Programs using the library must update their includes and namespace.
+- Namespace `gscam` is now `jetson_imx296`; `gscam::cuda` is now
+  `jetson_imx296::gpu` (`cuda::` is NVIDIA's own namespace).
+- Headers moved to `src/jetson_imx296/{core,imx296,gpu}/` and are included
+  by full path: `#include "imx296/camera.h"` becomes
+  `#include "jetson_imx296/imx296/camera.h"`, and `"imx296_timing.h"`
+  becomes `"jetson_imx296/imx296_timing.h"`. The installed layout under
+  `include/jetson_imx296/` is unchanged except `cuda/` is now `gpu/`.
+- Include guards follow the path (`JETSON_IMX296_CORE_CLOCK_SYNC_H_`)
+  instead of keeping realsense's.
+- Fixes #4: one source file can now use this library and the realsense repo.
+
 ## 1.0.0 (2026-12-21): bring-up complete
 
 First complete version: both cameras capture on L4T R39.2.2, installable with

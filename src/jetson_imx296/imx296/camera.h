@@ -21,15 +21,15 @@
 ///    library counts them from timestamp gaps (StreamStats::missed).
 ///
 /// Buffers: V4L2 USERPTR into memory from StreamConfig::allocator (default:
-/// ordinary cached host memory). With gscam::cuda::CudaPinnedAllocator the
+/// ordinary cached host memory). With jetson_imx296::gpu::CudaPinnedAllocator the
 /// GPU reads frames in place (`allocator->DevicePointer(frame.data)`), with
 /// no copy (verified). VI's own buffers (StreamConfig::mmap_buffers) are
 /// mapped uncached: a CPU pass over a frame takes 3.5 ms instead of 0.4 ms.
 ///
 /// CUDA-free (see README "Design invariants").
 
-#ifndef GSCAM_IMX296_CAMERA_H_
-#define GSCAM_IMX296_CAMERA_H_
+#ifndef JETSON_IMX296_IMX296_CAMERA_H_
+#define JETSON_IMX296_IMX296_CAMERA_H_
 
 #include <atomic>
 #include <cstdint>
@@ -41,12 +41,12 @@
 #include <thread>
 #include <vector>
 
-#include "core/buffer_allocator.h"
-#include "core/clock_sync.h"
-#include "core/realtime.h"
-#include "imx296/discovery.h"
+#include "jetson_imx296/core/buffer_allocator.h"
+#include "jetson_imx296/core/clock_sync.h"
+#include "jetson_imx296/core/realtime.h"
+#include "jetson_imx296/imx296/discovery.h"
 
-namespace gscam::imx296 {
+namespace jetson_imx296::imx296 {
 
 /// Result of a device request: a value, or an error string.
 template <typename T>
@@ -116,7 +116,7 @@ struct Frame {
 struct StreamConfig {
   int buffers = 4;  ///< V4L2 buffers requested (the driver may adjust; >= 2).
   /// Where VI writes frames (V4L2 USERPTR); must outlive streaming.
-  /// nullptr: gscam::DefaultAllocator() (cached host memory).
+  /// nullptr: jetson_imx296::DefaultAllocator() (cached host memory).
   BufferAllocator* allocator = nullptr;
   /// Use VI's own buffers (V4L2 MMAP) instead; ignores @c allocator. They
   /// are mapped uncached, so CPU reads are about 9x slower.
@@ -245,6 +245,6 @@ class Imx296Camera {
   StreamStats stats_;
 };
 
-}  // namespace gscam::imx296
+}  // namespace jetson_imx296::imx296
 
-#endif  // GSCAM_IMX296_CAMERA_H_
+#endif  // JETSON_IMX296_IMX296_CAMERA_H_

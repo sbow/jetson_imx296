@@ -10,10 +10,10 @@
 
 #include <unistd.h>
 
-#include "imx296/discovery.h"
+#include "jetson_imx296/imx296/discovery.h"
 
 namespace fs = std::filesystem;
-namespace im = gscam::imx296;
+namespace im = jetson_imx296::imx296;
 
 namespace {
 

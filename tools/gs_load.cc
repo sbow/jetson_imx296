@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
 /// @file gs_load.cc
 /// @brief Standalone host load, for running beside any measurement tool
@@ -36,10 +36,10 @@ int main(int argc, char** argv) {
       break;
     }
   }
-  gscam::tools::LoadSpec spec;
+  jetson_imx296::tools::LoadSpec spec;
   std::string error;
   if (spec_text.empty() ||
-      !gscam::tools::LoadSpec::Parse(spec_text, &spec, &error) ||
+      !jetson_imx296::tools::LoadSpec::Parse(spec_text, &spec, &error) ||
       spec.empty()) {
     std::fprintf(stderr, "usage: %s cpu=N[,mem=N] [--seconds N]%s%s\n",
                  argv[0], error.empty() ? "" : "\nerror: ", error.c_str());
@@ -47,7 +47,7 @@ int main(int argc, char** argv) {
   }
   std::signal(SIGINT, [](int) { g_stop = true; });
   std::signal(SIGTERM, [](int) { g_stop = true; });
-  gscam::tools::LoadGenerator load;
+  jetson_imx296::tools::LoadGenerator load;
   load.Start(spec);
   std::printf("load %s running%s\n", spec.ToString().c_str(),
               seconds > 0 ? "" : " (Ctrl-C to stop)");

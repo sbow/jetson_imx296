@@ -64,7 +64,7 @@ properties from the device tree through tegracam. The node reports RG10
 into USERPTR buffers ([0008](adr/0008-userptr-into-host-memory.md)) and hands
 frames out raw ([0007](adr/0007-hand-out-raw-frames.md)). Code:
 [`kernel/nv_imx296.c`](../kernel/nv_imx296.c),
-[`src/imx296/camera.h`](../src/imx296/camera.h).
+[`src/jetson_imx296/imx296/camera.h`](../src/jetson_imx296/imx296/camera.h).
 
 ```mermaid
 flowchart TB
@@ -100,7 +100,7 @@ node names from sysfs, follows the sensor's I2C bus to its device-tree node,
 and takes the port from the mux channel in that path
 ([0010](adr/0010-find-cameras-by-name-and-mux-port.md)). The example values are
 CAM0 on our system. Code:
-[`src/imx296/discovery.cc`](../src/imx296/discovery.cc).
+[`src/jetson_imx296/imx296/discovery.cc`](../src/jetson_imx296/imx296/discovery.cc).
 
 ```mermaid
 flowchart TD
@@ -201,7 +201,7 @@ by whole lines ([0013](adr/0013-untriggered-cameras-software-phase-steering.md))
 It decides on the mean of 15 pairs with a 0.6-line deadband, because a
 single-sample, half-line version limit-cycled in simulation, and then waits 6
 pairs for the change to show up. Parameters are the `Config` defaults in
-[`src/imx296/pair.h`](../src/imx296/pair.h); results in
+[`src/jetson_imx296/imx296/pair.h`](../src/jetson_imx296/imx296/pair.h); results in
 [Two cameras](learnings.md#two-cameras-imx296_pair).
 
 ```mermaid

@@ -56,14 +56,14 @@
 #include <thread>
 #include <vector>
 
-#include "imx296/camera.h"
-#include "imx296/pair.h"
-#include "imx296_timing.h"
+#include "jetson_imx296/imx296/camera.h"
+#include "jetson_imx296/imx296/pair.h"
+#include "jetson_imx296/imx296_timing.h"
 #include "sensor_i2c.h"
 
-namespace im = gscam::imx296;
-using gscam::tools::I2cRead;
-using gscam::tools::I2cWrite;
+namespace im = jetson_imx296::imx296;
+using jetson_imx296::tools::I2cRead;
+using jetson_imx296::tools::I2cWrite;
 
 namespace {
 
@@ -192,11 +192,11 @@ class Session {
     }
     double write_us = 0, call_us = 0;
     if (act) {
-      write_us = std::chrono::duration<double, std::micro>(gscam::HostClock::now() - f.timestamp)
+      write_us = std::chrono::duration<double, std::micro>(jetson_imx296::HostClock::now() - f.timestamp)
                      .count();
-      const auto t0 = gscam::HostClock::now();
+      const auto t0 = jetson_imx296::HostClock::now();
       act();  // Outside the lock: may do an ioctl.
-      call_us = std::chrono::duration<double, std::micro>(gscam::HostClock::now() - t0).count();
+      call_us = std::chrono::duration<double, std::micro>(jetson_imx296::HostClock::now() - t0).count();
     }
     FrameStat s{f.sequence, 0, 0, 0, 0};
     double sum[2] = {0, 0};

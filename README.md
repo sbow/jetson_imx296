@@ -118,13 +118,13 @@ them):
 
 ## Driver API
 
-`libimx296` (`src/imx296/`, CUDA-free) on top of the `nv_imx296` kernel
+`libimx296` (`src/jetson_imx296/imx296/`, CUDA-free) on top of the `nv_imx296` kernel
 driver and NVIDIA's VI:
 
 ```cpp
-#include "imx296/camera.h"
-#include "imx296/pixel.h"
-namespace im = gscam::imx296;
+#include "jetson_imx296/imx296/camera.h"
+#include "jetson_imx296/imx296/pixel.h"
+namespace im = jetson_imx296::imx296;
 
 std::string err;
 auto cam = im::Imx296Camera::OpenPort(0, &err);   // CAM0 (J20); found by name, not /dev/videoN
@@ -148,7 +148,7 @@ cam->StopStreaming();   // cam->stats(): frames, dropped, missed, error_frames, 
   is the example, ~0.25 ms). The raw word is also a correctly scaled 16-bit
   image (1023 -> 65535), so many consumers need no conversion.
 - **Buffers** are V4L2 USERPTR in cached host memory by default. Pass
-  `gscam::cuda::CudaPinnedAllocator` as `StreamConfig::allocator` and the GPU
+  `jetson_imx296::gpu::CudaPinnedAllocator` as `StreamConfig::allocator` and the GPU
   reads each frame in place via `allocator->DevicePointer(frame.data)`.
 - **Controls** by their v4l2-ctl names: `SetControl("exposure", 5000)`,
   `SetControls(...)`, `GetControls()`, `ListControls()`. Values set while not
@@ -287,9 +287,9 @@ target_link_libraries(my_app PRIVATE jetson_imx296::imx296)
 | `kernel/nv_imx296.c`, `imx296_mode_tbls.h`, `Makefile` | tegracam sensor driver `nv_imx296.ko` (GPL-2.0) |
 | `kernel/imx296_timing.h` | Integer timing math shared by the kernel driver and userspace |
 | `kernel/dkms.conf`, `dkms-prebuild.sh` | DKMS package; the pre-build check skips kernels that no longer match `conftest.h` |
-| `src/core/` | `gs_core`: `BufferAllocator`, `ClockEstimator`, `ThreadSchedule`, Allan deviation (copied, see Provenance) |
-| `src/imx296/` | `libimx296`: discovery, capture and controls (`camera.h`), pixel layout and conversions (`pixel.h`), two-camera pairing (`pair.h`) |
-| `src/cuda/` | `gs_cuda` (optional): CUDA pinned allocator, GPU frame statistics (8-bit and IMX296 RAW10) |
+| `src/jetson_imx296/core/` | `gs_core`: `BufferAllocator`, `ClockEstimator`, `ThreadSchedule`, Allan deviation (copied, see Provenance) |
+| `src/jetson_imx296/imx296/` | `libimx296`: discovery, capture and controls (`camera.h`), pixel layout and conversions (`pixel.h`), two-camera pairing (`pair.h`) |
+| `src/jetson_imx296/gpu/` | `gs_cuda` (optional): CUDA pinned allocator, GPU frame statistics (8-bit and IMX296 RAW10) |
 | `dt/` | Device-tree overlay source for both cameras, `build.sh` |
 | `setup/install.sh` | Installs the module (DKMS) and overlay, adds or removes the `imx296` boot entry |
 | `setup/nv_imx296-dkms-sync`, `nv_imx296-dkms.service` | Rebuilds and loads the module at boot after kernel or JetPack updates |
@@ -309,7 +309,7 @@ target_link_libraries(my_app PRIVATE jetson_imx296::imx296)
 ## Design invariants
 
 Inherited from the realsense repo: core and device libraries are CUDA-free.
-CUDA code lives only in `src/cuda/` (`gs_cuda`), which depends on `gs_core`
+CUDA code lives only in `src/jetson_imx296/gpu/` (`gs_cuda`), which depends on `gs_core`
 only. CMake walks the link graph of every library in `GS_CUDA_FREE_LIBRARIES`
 at configure time, and `tests/check_cuda_free.sh` checks sources and symbols.
 `-DGS_WITH_CUDA=OFF` must build every CUDA-free library and tool.
@@ -357,12 +357,13 @@ CUDA-free invariant, and the checks CI runs. Changes are listed in
 
 ## Provenance
 
-`src/core/*`, `src/cuda/*`, `tools/load_generator.*`, `tools/gs_load.cc`
+`src/jetson_imx296/core/*`, `src/jetson_imx296/gpu/*`, `tools/load_generator.*`, `tools/gs_load.cc`
 (was `rs_load.cc`), `tests/clock_sync_test.cc`, `tests/allan_test.cc`,
 `tests/cuda_selftest.cc` and `tests/check_cuda_free.sh` are copied from the
 author's realsense repo [R14] at commit `5c032ee` (MIT). The namespace is renamed from
-`realsense` to `gscam` and the `rs_` prefixes to `gs_`. Each file says so in
-its header.
+`realsense` to `jetson_imx296` (`realsense::cuda` to `jetson_imx296::gpu`), the
+include guards and include paths to this repo's, and the `rs_` prefixes to
+`gs_`. Each file says so in its header.
 
 Register values and timing constants come from mainline Linux
 `drivers/media/i2c/imx296.c` [R1] (Laurent Pinchart, GPL-2.0). Vendor documents

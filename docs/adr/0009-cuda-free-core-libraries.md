@@ -12,14 +12,14 @@ support in a separate optional module.
 
 ## Decision
 
-- CUDA code lives only in `src/cuda/` (`gs_cuda`), which depends on
+- CUDA code lives only in `src/jetson_imx296/gpu/` (`gs_cuda`), which depends on
   `gs_core` only. Nothing in `GS_CUDA_FREE_LIBRARIES` (`gs_core`, `imx296`)
   may depend on it.
 - At configure time, CMake walks the link graph of every library in that list
   and fails on anything matching `cuda|cudart|nvrtc|cublas|npp` or any `.cu`
   source.
 - At test time, `tests/check_cuda_free.sh` (`invariant_cuda_free_libraries`)
-  checks the sources under `src/` outside `src/cuda/` for CUDA headers and
+  checks the sources under `src/` outside `src/jetson_imx296/gpu/` for CUDA headers and
   calls, and the compiled libraries for undefined CUDA symbols.
 - `-DGS_WITH_CUDA=OFF` must build every CUDA-free library and tool. GPU
   access goes through the `BufferAllocator` interface in `gs_core`

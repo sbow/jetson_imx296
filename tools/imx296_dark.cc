@@ -64,15 +64,15 @@
 #include <thread>
 #include <vector>
 
-#include "imx296/camera.h"
-#include "imx296_timing.h"
+#include "jetson_imx296/imx296/camera.h"
+#include "jetson_imx296/imx296_timing.h"
 #include "sensor_i2c.h"
 
-namespace im = gscam::imx296;
-using gscam::tools::I2cRead;
-using gscam::tools::I2cRead16;
-using gscam::tools::I2cWrite;
-using gscam::tools::I2cWrite16;
+namespace im = jetson_imx296::imx296;
+using jetson_imx296::tools::I2cRead;
+using jetson_imx296::tools::I2cRead16;
+using jetson_imx296::tools::I2cWrite;
+using jetson_imx296::tools::I2cWrite16;
 
 namespace {
 

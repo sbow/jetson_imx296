@@ -1,4 +1,4 @@
-// Copied from the realsense repo (commit 5c032ee), namespace realsense -> gscam.
+// Copied from the realsense repo (commit 5c032ee), namespace realsense -> jetson_imx296.
 // MIT licence. See README "Provenance".
 /// @file clock_sync.h
 /// @brief Maps a device's free-running clock onto the host's steady clock.
@@ -26,15 +26,15 @@
 ///
 /// Device-agnostic and CUDA-free (see README "Design invariants").
 
-#ifndef REALSENSE_CORE_CLOCK_SYNC_H_
-#define REALSENSE_CORE_CLOCK_SYNC_H_
+#ifndef JETSON_IMX296_CORE_CLOCK_SYNC_H_
+#define JETSON_IMX296_CORE_CLOCK_SYNC_H_
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 
-namespace gscam {
+namespace jetson_imx296 {
 
 /// Host clock used for all host-side timestamps (CLOCK_MONOTONIC on Linux).
 using HostClock = std::chrono::steady_clock;
@@ -144,6 +144,6 @@ class ClockEstimator {
   std::deque<ClockSample> samples_;
 };
 
-}  // namespace gscam
+}  // namespace jetson_imx296
 
-#endif  // REALSENSE_CORE_CLOCK_SYNC_H_
+#endif  // JETSON_IMX296_CORE_CLOCK_SYNC_H_
