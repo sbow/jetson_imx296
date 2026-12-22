@@ -233,7 +233,10 @@ add_subdirectory(path/to/jetson_imx296 jetson_imx296 EXCLUDE_FROM_ALL)
 target_link_libraries(my_app PRIVATE imx296)   # and gs_cuda for zero-copy GPU access
 ```
 
-or install it and use the exported package:
+That builds only the libraries: tests, tools and examples are on by default only
+when this repo is the top-level project (`GS_BUILD_TESTS`, `GS_BUILD_TOOLS`).
+
+Or install it and use the exported package:
 
 ```sh
 cmake -S . -B build && cmake --build build -j && sudo cmake --install build   # /usr/local by default

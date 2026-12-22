@@ -12,7 +12,15 @@ endif()
 add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-Wall> $<$<COMPILE_LANGUAGE:C,CXX>:-Wextra>)
 
 find_package(Threads REQUIRED)
-enable_testing()
+
+# Tests, tools and examples are for working on this repo. A project that pulls it
+# in with add_subdirectory() gets only the libraries, so generic target names
+# such as allan_test cannot clash with its own.
+option(GS_BUILD_TESTS "Build the jetson_imx296 tests" ${PROJECT_IS_TOP_LEVEL})
+option(GS_BUILD_TOOLS "Build the jetson_imx296 tools and examples" ${PROJECT_IS_TOP_LEVEL})
+if(GS_BUILD_TESTS)
+  enable_testing()
+endif()
 
 # ---------------------------------------------------------------------------
 # CUDA-free libraries. DESIGN INVARIANT (see README "Design invariants"):
@@ -43,40 +51,42 @@ set(GS_CUDA_FREE_LIBRARIES gs_core imx296)
 add_library(jetson_imx296::gs_core ALIAS gs_core)
 add_library(jetson_imx296::imx296 ALIAS imx296)
 
-add_executable(clock_sync_test tests/clock_sync_test.cc)
-target_link_libraries(clock_sync_test PRIVATE gs_core)
-add_test(NAME clock_sync_test COMMAND clock_sync_test)
-add_executable(allan_test tests/allan_test.cc)
-target_link_libraries(allan_test PRIVATE gs_core)
-add_test(NAME allan_test COMMAND allan_test)
-add_executable(imx296_timing_test tests/imx296_timing_test.cc)
-target_link_libraries(imx296_timing_test PRIVATE imx296_math)
-add_test(NAME imx296_timing_test COMMAND imx296_timing_test)
-add_executable(imx296_pixel_test tests/imx296_pixel_test.cc)
-target_link_libraries(imx296_pixel_test PRIVATE imx296)
-add_test(NAME imx296_pixel_test COMMAND imx296_pixel_test)
-add_executable(imx296_pair_test tests/imx296_pair_test.cc)
-target_link_libraries(imx296_pair_test PRIVATE imx296)
-add_test(NAME imx296_pair_test COMMAND imx296_pair_test)
-add_executable(imx296_discovery_test tests/imx296_discovery_test.cc)
-target_link_libraries(imx296_discovery_test PRIVATE imx296)
-add_test(NAME imx296_discovery_test COMMAND imx296_discovery_test)
+if(GS_BUILD_TESTS)
+  add_executable(clock_sync_test tests/clock_sync_test.cc)
+  target_link_libraries(clock_sync_test PRIVATE gs_core)
+  add_test(NAME clock_sync_test COMMAND clock_sync_test)
+  add_executable(allan_test tests/allan_test.cc)
+  target_link_libraries(allan_test PRIVATE gs_core)
+  add_test(NAME allan_test COMMAND allan_test)
+  add_executable(imx296_timing_test tests/imx296_timing_test.cc)
+  target_link_libraries(imx296_timing_test PRIVATE imx296_math)
+  add_test(NAME imx296_timing_test COMMAND imx296_timing_test)
+  add_executable(imx296_pixel_test tests/imx296_pixel_test.cc)
+  target_link_libraries(imx296_pixel_test PRIVATE imx296)
+  add_test(NAME imx296_pixel_test COMMAND imx296_pixel_test)
+  add_executable(imx296_pair_test tests/imx296_pair_test.cc)
+  target_link_libraries(imx296_pair_test PRIVATE imx296)
+  add_test(NAME imx296_pair_test COMMAND imx296_pair_test)
+  add_executable(imx296_discovery_test tests/imx296_discovery_test.cc)
+  target_link_libraries(imx296_discovery_test PRIVATE imx296)
+  add_test(NAME imx296_discovery_test COMMAND imx296_discovery_test)
 
-# Hardware smoke test: run with `ctest -L hw`. Skipped (exit 77) when no
-# camera is present; excluded from the default run with `-LE hw`.
-add_executable(imx296_hw_test tests/imx296_hw_test.cc)
-target_link_libraries(imx296_hw_test PRIVATE imx296)
-add_test(NAME imx296_hw_test COMMAND imx296_hw_test)
-set_tests_properties(imx296_hw_test PROPERTIES LABELS hw SKIP_RETURN_CODE 77
-                                               TIMEOUT 60)
+  # Hardware smoke test: run with `ctest -L hw`. Skipped (exit 77) when no
+  # camera is present; excluded from the default run with `-LE hw`.
+  add_executable(imx296_hw_test tests/imx296_hw_test.cc)
+  target_link_libraries(imx296_hw_test PRIVATE imx296)
+  add_test(NAME imx296_hw_test COMMAND imx296_hw_test)
+  set_tests_properties(imx296_hw_test PROPERTIES LABELS hw SKIP_RETURN_CODE 77
+                                                 TIMEOUT 60)
 
-# The device model must stay valid TOML (python3 >= 3.11 for tomllib).
-find_package(Python3 COMPONENTS Interpreter)
-if(Python3_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL 3.11)
-  add_test(NAME imx296_model_toml
-           COMMAND ${Python3_EXECUTABLE} -I -c
-                   "import sys,tomllib; tomllib.load(open(sys.argv[1],'rb'))"
-                   ${CMAKE_SOURCE_DIR}/data/imx296/imx296_model.toml)
+  # The device model must stay valid TOML (python3 >= 3.11 for tomllib).
+  find_package(Python3 COMPONENTS Interpreter)
+  if(Python3_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL 3.11)
+    add_test(NAME imx296_model_toml
+             COMMAND ${Python3_EXECUTABLE} -I -c
+                     "import sys,tomllib; tomllib.load(open(sys.argv[1],'rb'))"
+                     ${PROJECT_SOURCE_DIR}/data/imx296/imx296_model.toml)
+  endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -104,10 +114,12 @@ if(GS_WITH_CUDA)
     add_library(jetson_imx296::gs_cuda ALIAS gs_cuda)
     set(GS_HAVE_CUDA ON)
 
-    add_executable(gs_cuda_selftest tests/cuda_selftest.cc)
-    target_link_libraries(gs_cuda_selftest PRIVATE gs_cuda)
-    add_test(NAME gs_cuda_selftest COMMAND gs_cuda_selftest)
-    set_tests_properties(gs_cuda_selftest PROPERTIES SKIP_RETURN_CODE 77)
+    if(GS_BUILD_TESTS)
+      add_executable(gs_cuda_selftest tests/cuda_selftest.cc)
+      target_link_libraries(gs_cuda_selftest PRIVATE gs_cuda)
+      add_test(NAME gs_cuda_selftest COMMAND gs_cuda_selftest)
+      set_tests_properties(gs_cuda_selftest PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
     message(STATUS "gs_cuda: enabled (CUDA ${CUDAToolkit_VERSION}, "
                    "architectures ${CMAKE_CUDA_ARCHITECTURES})")
   else()
@@ -154,44 +166,48 @@ foreach(lib IN LISTS GS_CUDA_FREE_LIBRARIES)
 endforeach()
 
 # Test-time enforcement: sources and compiled symbols.
-set(cuda_free_files "")
-foreach(lib IN LISTS GS_CUDA_FREE_LIBRARIES)
-  list(APPEND cuda_free_files $<TARGET_FILE:${lib}>)
-endforeach()
-add_test(NAME invariant_cuda_free_libraries
-         COMMAND ${CMAKE_SOURCE_DIR}/tests/check_cuda_free.sh
-                 ${CMAKE_SOURCE_DIR} ${cuda_free_files})
+if(GS_BUILD_TESTS)
+  set(cuda_free_files "")
+  foreach(lib IN LISTS GS_CUDA_FREE_LIBRARIES)
+    list(APPEND cuda_free_files $<TARGET_FILE:${lib}>)
+  endforeach()
+  add_test(NAME invariant_cuda_free_libraries
+           COMMAND ${PROJECT_SOURCE_DIR}/tests/check_cuda_free.sh
+                   ${PROJECT_SOURCE_DIR} ${cuda_free_files})
+endif()
 
 # ---------------------------------------------------------------------------
 # Tools.
 # ---------------------------------------------------------------------------
-add_library(gs_loadgen STATIC tools/load_generator.cc)
-target_link_libraries(gs_loadgen PUBLIC gs_core)
-target_include_directories(gs_loadgen PUBLIC tools)
-add_executable(gs_load tools/gs_load.cc)
-target_link_libraries(gs_load PRIVATE gs_loadgen)
+if(GS_BUILD_TOOLS)
+  add_library(gs_loadgen STATIC tools/load_generator.cc)
+  target_link_libraries(gs_loadgen PUBLIC gs_core)
+  target_include_directories(gs_loadgen PUBLIC tools)
+  add_executable(gs_load tools/gs_load.cc)
+  target_link_libraries(gs_load PRIVATE gs_loadgen)
 
-add_executable(imx296_info tools/imx296_info.cc)
-target_link_libraries(imx296_info PRIVATE imx296)
-add_executable(imx296_pair tools/imx296_pair.cc)
-target_link_libraries(imx296_pair PRIVATE imx296)
-add_executable(imx296_steer tools/imx296_steer.cc)
-target_link_libraries(imx296_steer PRIVATE imx296 imx296_math)
-add_executable(imx296_expgain tools/imx296_expgain.cc)
-target_link_libraries(imx296_expgain PRIVATE imx296 imx296_math)
-add_executable(imx296_dark tools/imx296_dark.cc)
-target_link_libraries(imx296_dark PRIVATE imx296 imx296_math)
-add_executable(imx296_stream tools/imx296_stream.cc)
-target_link_libraries(imx296_stream PRIVATE imx296 gs_loadgen)
-if(GS_HAVE_CUDA)
-  target_link_libraries(imx296_stream PRIVATE gs_cuda)
-  target_compile_definitions(imx296_stream PRIVATE GS_HAVE_CUDA=1)
+  add_executable(imx296_info tools/imx296_info.cc)
+  target_link_libraries(imx296_info PRIVATE imx296)
+  add_executable(imx296_pair tools/imx296_pair.cc)
+  target_link_libraries(imx296_pair PRIVATE imx296)
+  add_executable(imx296_steer tools/imx296_steer.cc)
+  target_link_libraries(imx296_steer PRIVATE imx296 imx296_math)
+  add_executable(imx296_expgain tools/imx296_expgain.cc)
+  target_link_libraries(imx296_expgain PRIVATE imx296 imx296_math)
+  add_executable(imx296_dark tools/imx296_dark.cc)
+  target_link_libraries(imx296_dark PRIVATE imx296 imx296_math)
+  add_executable(imx296_stream tools/imx296_stream.cc)
+  target_link_libraries(imx296_stream PRIVATE imx296 gs_loadgen)
+  if(GS_HAVE_CUDA)
+    target_link_libraries(imx296_stream PRIVATE gs_cuda)
+    target_compile_definitions(imx296_stream PRIVATE GS_HAVE_CUDA=1)
+  endif()
+
+  # ---------------------------------------------------------------------------
+  # Examples (also buildable on their own against the installed package).
+  # ---------------------------------------------------------------------------
+  add_subdirectory(examples)
 endif()
-
-# ---------------------------------------------------------------------------
-# Examples (also buildable on their own against the installed package).
-# ---------------------------------------------------------------------------
-add_subdirectory(examples)
 
 # ---------------------------------------------------------------------------
 # Install and package export: `cmake --install build` puts the libraries,
@@ -213,9 +229,11 @@ install(DIRECTORY src/core/ DESTINATION ${GS_INCLUDE_INSTALL_DIR}/core
 install(DIRECTORY src/imx296/ DESTINATION ${GS_INCLUDE_INSTALL_DIR}/imx296
         FILES_MATCHING PATTERN "*.h")
 install(FILES kernel/imx296_timing.h DESTINATION ${GS_INCLUDE_INSTALL_DIR})
-install(TARGETS imx296_info imx296_stream imx296_pair imx296_steer
-                imx296_expgain imx296_dark gs_load
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(GS_BUILD_TOOLS)
+  install(TARGETS imx296_info imx296_stream imx296_pair imx296_steer
+                  imx296_expgain imx296_dark gs_load
+          RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
 install(EXPORT jetson_imx296Targets NAMESPACE jetson_imx296::
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/jetson_imx296)
 include(CMakePackageConfigHelpers)
